@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+  --color-navy: #0b1c2c;
+  --color-navy-2: #12283c;
+  --color-navy-3: #1b364d;
+  --color-slate-ink: #1c2834;
+  --color-paper: #f3efe6;
+  --color-panel: #fffdf8;
+  --color-line: #d7d0c3;
+  --color-amber: #e0a01a;
+  --color-amber-2: #f0c14d;
+  --color-good: #1f7a4d;
+  --color-warn: #b86e00;
+  --color-bad: #b42318;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-slate-ink);
+  font-family: var(--font-sans);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.input {
+  width: 100%;
+  border: 1px solid var(--color-line);
+  background: white;
+  border-radius: 4px;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--color-slate-ink);
+}
+
+.input:focus {
+  outline: 2px solid #e0a01a88;
+  border-color: var(--color-amber);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: 4px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-amber {
+  background: var(--color-amber);
+  color: #1a1406;
+}
+
+.btn-amber:hover {
+  background: var(--color-amber-2);
+}
+
+.btn-navy {
+  background: var(--color-navy);
+  color: white;
+}
+
+.btn-ghost {
+  background: white;
+  border-color: var(--color-line);
+  color: var(--color-slate-ink);
+}
+
+.panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+}
+
+.section-title {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5c6b78;
+}
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+table.data th {
+  text-align: left;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5c6b78;
+  background: #efe9dc;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--color-line);
+  white-space: nowrap;
+}
+
+table.data td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #ece6da;
+  vertical-align: middle;
+}
+
+table.data tr:hover td {
+  background: #faf6ee;
+}
+
+.flag-green { color: var(--color-good); }
+.flag-amber { color: var(--color-warn); }
+.flag-red { color: var(--color-bad); }
