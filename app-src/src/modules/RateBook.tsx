@@ -42,7 +42,11 @@ export function RateBook() {
             <Field label="City">
               <TextInput value={state.company.city} onChange={(e) => dispatch({ type: 'updateCompany', patch: { city: e.target.value } })} />
             </Field>
+            <Field label="Location">
+              <TextInput value={state.company.location} onChange={(e) => dispatch({ type: 'updateCompany', patch: { location: e.target.value } })} />
+            </Field>
           </div>
+          <p className="mt-2 text-[12px] text-[#5c6b78]">Markup defaults, branding, users, and backups live in Admin & Accounts.</p>
         </Panel>
       ) : null}
 

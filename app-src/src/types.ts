@@ -35,6 +35,16 @@ export type RouteId =
   | 'safety'
   | 'rate-book'
   | 'data-tools'
+  | 'copilot'
+  | 'admin'
+
+export type UserRole = 'Owner / Admin' | 'Chief Estimator' | 'Superintendent' | 'Fleet Manager' | 'Safety Officer'
+
+export type ModuleStatus = 'active' | 'planned'
+
+export type ModuleSectionId = 'operations' | 'fleet' | 'intelligence' | 'admin'
+
+export type AiProviderKind = 'local-rules' | 'cloud-llm' | 'byo-api'
 
 export interface Resource {
   id: string
@@ -368,6 +378,28 @@ export interface RateBook {
 export interface CompanySettings {
   name: string
   city: string
+  location: string
+  defaultOverheadPct: number
+  defaultBondPct: number
+  defaultTaxPct: number
+  defaultProfitPct: number
+  accent: string
+  initials: string
+}
+
+export interface UserAccount {
+  id: string
+  name: string
+  email: string
+  role: UserRole
+  active: boolean
+  title: string
+}
+
+export interface AiSettings {
+  provider: AiProviderKind
+  endpoint: string
+  model: string
 }
 
 export interface AppState {
@@ -391,6 +423,10 @@ export interface AppState {
   activeJobId: string
   selectedBidItemId: string
   selectedActivityId: string
+  users: UserAccount[]
+  previewRole: UserRole
+  enabledModules: Record<string, boolean>
+  ai: AiSettings
 }
 
 export interface CostBreakdown {
@@ -440,5 +476,13 @@ export interface CostCodeActuals {
   flag: CostFlag
 }
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
+
+export const USER_ROLES: UserRole[] = [
+  'Owner / Admin',
+  'Chief Estimator',
+  'Superintendent',
+  'Fleet Manager',
+  'Safety Officer',
+]
 export const UNITS = ['CY', 'TON', 'LF', 'SF', 'SY', 'EA', 'LS', 'AC', 'HR', 'TN', 'GAL'] as const

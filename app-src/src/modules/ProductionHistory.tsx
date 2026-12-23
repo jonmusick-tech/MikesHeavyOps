@@ -80,6 +80,13 @@ export function ProductionHistory() {
                   </tr>
                 </thead>
                 <tbody>
+                  {history.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-6 text-center text-sm text-[#5c6b78]">
+                        No posted time-card lines for this cost code yet.
+                      </td>
+                    </tr>
+                  ) : null}
                   {history.map(({ card, line }) => {
                     const mh = line.regularHrs + line.otHrs + line.dtHrs
                     return (

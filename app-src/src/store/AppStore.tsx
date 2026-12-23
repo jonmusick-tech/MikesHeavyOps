@@ -710,6 +710,21 @@ function reducer(state: AppState, action: StoreAction): AppState {
         ...state,
         rateBook: { ...state.rateBook, subcontractors: state.rateBook.subcontractors.filter((row) => row.id !== action.id) },
       }
+    case 'saveUser': {
+      const exists = state.users.some((row) => row.id === action.row.id)
+      return {
+        ...state,
+        users: exists ? state.users.map((row) => (row.id === action.row.id ? action.row : row)) : [...state.users, action.row],
+      }
+    }
+    case 'deleteUser':
+      return { ...state, users: state.users.filter((row) => row.id !== action.id) }
+    case 'setPreviewRole':
+      return { ...state, previewRole: action.role }
+    case 'setModuleEnabled':
+      return { ...state, enabledModules: { ...state.enabledModules, [action.moduleId]: action.enabled } }
+    case 'updateAi':
+      return { ...state, ai: { ...state.ai, ...action.patch } }
     default:
       return state
   }

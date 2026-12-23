@@ -150,6 +150,13 @@ export function Fleet() {
               </tr>
             </thead>
             <tbody>
+              {state.equipment.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-6 text-center text-sm text-[#5c6b78]">
+                    No fleet units yet. Add equipment to start meters, fuel, and work orders.
+                  </td>
+                </tr>
+              ) : null}
               {state.equipment.map((unit) => (
                 <tr key={unit.id}>
                   <td className="font-semibold">{unit.code}</td>

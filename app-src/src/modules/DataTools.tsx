@@ -13,7 +13,10 @@ export function DataTools() {
     <div className="space-y-3">
       <div>
         <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Data Tools</h1>
-        <p className="text-sm text-[#5c6b78]">Back up, restore, export, or start a blank company workspace. All data stays in this browser.</p>
+        <p className="text-sm text-[#5c6b78]">
+          Back up, restore, export, or start a blank company workspace. All data stays in this browser. The same tools also live in Admin
+          & Accounts.
+        </p>
       </div>
 
       <Panel title="Backup / Restore">

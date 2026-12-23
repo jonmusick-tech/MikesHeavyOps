@@ -1,5 +1,6 @@
 import type {
   Activity,
+  AiSettings,
   AppState,
   BidItem,
   ChangeOrder,
@@ -24,6 +25,8 @@ import type {
   SubcontractorRate,
   TimeCard,
   TmTicket,
+  UserAccount,
+  UserRole,
   WorkOrder,
 } from '../types'
 
@@ -94,3 +97,8 @@ export type StoreAction =
   | { type: 'deleteMaterial'; id: string }
   | { type: 'saveSubcontractor'; row: SubcontractorRate }
   | { type: 'deleteSubcontractor'; id: string }
+  | { type: 'saveUser'; row: UserAccount }
+  | { type: 'deleteUser'; id: string }
+  | { type: 'setPreviewRole'; role: UserRole }
+  | { type: 'setModuleEnabled'; moduleId: string; enabled: boolean }
+  | { type: 'updateAi'; patch: Partial<AiSettings> }

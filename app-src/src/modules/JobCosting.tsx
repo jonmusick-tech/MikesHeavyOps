@@ -3,8 +3,8 @@ import { jobRollup } from '../lib/calc'
 import { exportJobCostCsv } from '../lib/export'
 import { money, moneyExact, num, parseNum, pct, todayIso, uid } from '../lib/format'
 import { useStore } from '../store/context'
-import { BarChart, VarianceChart } from '../components/Charts'
-import { Button, EmptyState, Field, Flag, Kpi, Panel, ScrollTable, Select, TextInput } from '../components/ui'
+import { GroupedColumnChart, VarianceChart } from '../components/Charts'
+import { Button, EmptyState, Field, Flag, Kpi, PageHeader, Panel, PrintBanner, ScrollTable, Select, TextInput } from '../components/ui'
 import type { JobStatus } from '../types'
 
 export function JobCosting() {
@@ -54,18 +54,20 @@ export function JobCosting() {
 
   return (
     <div className="space-y-3">
+      <PrintBanner
+        company={state.company.name}
+        location={state.company.location || state.company.city}
+        title="Job Cost Report"
+        meta={`${job.number} · ${job.name} · ${job.owner} · ${job.location}`}
+      />
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Job Costing Dashboard</h1>
-          <p className="text-sm text-[#5c6b78]">
-            {job.number} · {job.name}
-          </p>
-        </div>
+        <PageHeader title="Job Costing Dashboard" subtitle={`${job.number} · ${job.name}`} />
         <div className="no-print flex flex-wrap gap-2">
           <Button tone="amber" onClick={createJob}>
             New Job
           </Button>
           <Button onClick={() => exportJobCostCsv(state, job)}>Export Job Cost CSV</Button>
+          <Button onClick={() => window.print()}>Print / PDF Job Cost Report</Button>
           <Button
             onClick={() => {
               if (confirm(`Delete job ${job.number}?`)) dispatch({ type: 'deleteJob', id: job.id })
@@ -127,12 +129,12 @@ export function JobCosting() {
       </div>
 
       <div className="grid gap-3 xl:grid-cols-2">
-        <Panel title="Budget vs Actual vs Forecast">
-          <BarChart
+        <Panel title="Budget vs Actual vs Projected">
+          <GroupedColumnChart
             keys={[
               { name: 'Budget', color: '#0b1c2c' },
               { name: 'Actual', color: '#e0a01a' },
-              { name: 'Forecast', color: '#1f7a4d' },
+              { name: 'Projected', color: '#1f7a4d' },
             ]}
             rows={job.costCodes.map((row) => {
               const actual = rollup.actuals.get(row.id)
@@ -237,6 +239,13 @@ export function JobCosting() {
               </tr>
             </thead>
             <tbody>
+              {job.costCodes.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="py-6 text-center text-sm text-[#5c6b78]">
+                    No cost codes yet. Add a code above to start tracking budget vs actual.
+                  </td>
+                </tr>
+              ) : null}
               {job.costCodes.map((row) => {
                 const actual = rollup.actuals.get(row.id)
                 return (

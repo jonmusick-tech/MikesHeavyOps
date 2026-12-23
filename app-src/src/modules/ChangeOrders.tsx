@@ -109,6 +109,13 @@ export function ChangeOrders() {
               </tr>
             </thead>
             <tbody>
+              {orders.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-6 text-center text-sm text-[#5c6b78]">
+                    No change orders on this job yet. Create a draft PCO above.
+                  </td>
+                </tr>
+              ) : null}
               {orders.map((order) => (
                 <tr key={order.id}>
                   <td className="font-semibold">{order.number}</td>

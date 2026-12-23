@@ -201,6 +201,13 @@ export function Safety() {
               </tr>
             </thead>
             <tbody>
+              {state.safety.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-6 text-center text-sm text-[#5c6b78]">
+                    No safety records yet. Log a JHA, inspection, toolbox talk, or incident.
+                  </td>
+                </tr>
+              ) : null}
               {state.safety.map((log) => (
                 <tr key={log.id}>
                   <td>{log.date}</td>

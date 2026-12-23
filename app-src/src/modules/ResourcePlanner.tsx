@@ -165,6 +165,11 @@ export function ResourcePlanner() {
         </div>
       </Panel>
 
+      {state.jobs.length === 0 ? (
+        <div className="rounded border border-[#d7d0c3] bg-white px-3 py-6 text-center text-sm text-[#5c6b78]">
+          No jobs to dispatch. Convert a won bid or create a HeavyJob project first.
+        </div>
+      ) : (
       <div className="overflow-x-auto">
         <div className="grid min-w-[980px] grid-cols-[140px_repeat(6,1fr)] gap-2">
           <div />
@@ -188,6 +193,7 @@ export function ResourcePlanner() {
           ))}
         </div>
       </div>
+      )}
 
       {selected ? (
         <Panel title="Reassign or Delete Selected Card">
