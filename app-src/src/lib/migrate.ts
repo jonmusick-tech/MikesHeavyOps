@@ -1,4 +1,6 @@
 import { createBlankState, createSeedState } from '../data/seed'
+import { defaultAiSettings, defaultCompany, defaultUsers } from '../data/defaults'
+import { defaultEnabledModules } from '../modules/registry'
 import { createSeedRateBook } from '../data/rateBook'
 import { addDays, startOfWeek, uid, weekdayLabel } from './format'
 import type {
@@ -13,7 +15,7 @@ import type {
   TimeCardLine,
   WorkOrder,
 } from '../types'
-import { SCHEMA_VERSION } from '../types'
+import { SCHEMA_VERSION, USER_ROLES, type AiSettings, type CompanySettings, type UserAccount, type UserRole } from '../types'
 
 const V1_KEY = 'heavyops-demo-v1'
 export const STORAGE_KEY = 'heavyops-v2'
@@ -194,15 +196,54 @@ function migrateSafety(raw: Record<string, unknown>): SafetyRecord {
   }
 }
 
+function migrateCompany(raw: Partial<CompanySettings> | undefined): CompanySettings {
+  const fallback = defaultCompany()
+  const name = raw?.name ?? fallback.name
+  return defaultCompany({
+    ...raw,
+    name,
+    city: raw?.city ?? fallback.city,
+    location: raw?.location ?? raw?.city ?? fallback.location,
+    initials: raw?.initials || name.slice(0, 2).toUpperCase() || fallback.initials,
+  })
+}
+
+function migrateUsers(raw: unknown): UserAccount[] {
+  if (!Array.isArray(raw) || raw.length === 0) return defaultUsers()
+  return raw.map((row, index) => {
+    const item = row as Partial<UserAccount>
+    const role = USER_ROLES.includes(item.role as UserRole) ? (item.role as UserRole) : 'Superintendent'
+    return {
+      id: item.id ?? `usr-${index}`,
+      name: item.name ?? 'Team member',
+      email: item.email ?? '',
+      role,
+      active: item.active ?? true,
+      title: item.title ?? role,
+    }
+  })
+}
+
+function migrateAi(raw: Partial<AiSettings> | undefined): AiSettings {
+  const fallback = defaultAiSettings()
+  const provider = raw?.provider === 'cloud-llm' || raw?.provider === 'byo-api' ? raw.provider : 'local-rules'
+  return {
+    provider,
+    endpoint: raw?.endpoint ?? fallback.endpoint,
+    model: raw?.model ?? fallback.model,
+  }
+}
+
 export function normalizeState(raw: unknown): AppState {
   const blank = createBlankState()
   if (!raw || typeof raw !== 'object') return createSeedState()
   const data = raw as Partial<AppState> & { safety?: unknown[] }
   const estimates = (data.estimates ?? []).map((row) => migrateEstimate(row as Estimate))
   const jobs = data.jobs ?? []
+  const previewRole = USER_ROLES.includes(data.previewRole as UserRole) ? (data.previewRole as UserRole) : 'Owner / Admin'
   return {
     schemaVersion: SCHEMA_VERSION,
-    company: data.company ?? { name: 'Sonoran Civil Constructors', city: 'Tucson, AZ' },
+    company: migrateCompany(data.company),
     rateBook: data.rateBook ?? createSeedRateBook(),
     estimates,
     jobs,
@@ -221,6 +262,10 @@ export function normalizeState(raw: unknown): AppState {
     activeJobId: data.activeJobId ?? jobs[0]?.id ?? '',
     selectedBidItemId: data.selectedBidItemId ?? estimates[0]?.bidItems[0]?.id ?? '',
     selectedActivityId: data.selectedActivityId ?? estimates[0]?.bidItems[0]?.activities[0]?.id ?? '',
+    users: migrateUsers(data.users),
+    previewRole,
+    enabledModules: { ...defaultEnabledModules(), ...(data.enabledModules ?? {}) },
+    ai: migrateAi(data.ai),
   }
 }
 

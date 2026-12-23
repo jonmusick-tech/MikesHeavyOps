@@ -2,11 +2,11 @@ import { bidItemTotals, estimateTotals } from '../lib/calc'
 import { exportBidSummaryCsv } from '../lib/export'
 import { money, moneyExact, num, parseNum, pct } from '../lib/format'
 import { useStore } from '../store/context'
-import { Button, EmptyState, Field, Kpi, Panel, ScrollTable, Select, TextInput } from '../components/ui'
+import { Button, EmptyState, Field, Kpi, PageHeader, Panel, PrintBanner, ScrollTable, Select, TextInput } from '../components/ui'
 import type { EstimateStatus, RouteId } from '../types'
 
 export function BidSummary({ onRoute }: { onRoute: (route: RouteId) => void }) {
-  const { dispatch, estimate } = useStore()
+  const { state, dispatch, estimate } = useStore()
   if (!estimate) return <EmptyState title="No estimate selected" detail="Create an estimate in Estimate Entry first." />
   const totals = estimateTotals(estimate)
   const spread = [...estimate.competitors]
@@ -16,13 +16,17 @@ export function BidSummary({ onRoute }: { onRoute: (route: RouteId) => void }) {
 
   return (
     <div className="space-y-3">
+      <PrintBanner
+        company={state.company.name}
+        location={state.company.location || state.company.city}
+        title="Bid Sheet"
+        meta={`${estimate.number} · ${estimate.name} · ${estimate.owner} · ${estimate.location} · bid ${estimate.bidDate}`}
+      />
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Bid Summary & Markup</h1>
-          <p className="text-sm text-[#5c6b78]">
-            {estimate.number} · {estimate.name} · {estimate.owner}
-          </p>
-        </div>
+        <PageHeader
+          title="Bid Summary & Markup"
+          subtitle={`${estimate.number} · ${estimate.name} · ${estimate.owner}`}
+        />
         <div className="no-print flex flex-wrap gap-2">
           <Select
             value={estimate.status}
@@ -49,6 +53,9 @@ export function BidSummary({ onRoute }: { onRoute: (route: RouteId) => void }) {
             Convert Won Bid → Active Job
           </Button>
         </div>
+      </div>
+      <div className="print-only text-sm">
+        Direct {money(totals.direct)} · Markup {money(totals.markup)} · Bid total {money(totals.bidTotal)}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

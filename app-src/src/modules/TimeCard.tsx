@@ -281,6 +281,13 @@ export function TimeCard() {
               </tr>
             </thead>
             <tbody>
+              {jobCards.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-6 text-center text-sm text-[#5c6b78]">
+                    No time cards posted for this job yet. Fill the daily entry and submit to move job cost.
+                  </td>
+                </tr>
+              ) : null}
               {jobCards.map((card) => (
                 <tr key={card.id}>
                   <td>{card.date}</td>

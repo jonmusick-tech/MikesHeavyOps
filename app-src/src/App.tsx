@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Layout } from './components/Layout'
+import { ALL_ROUTE_IDS, isRouteEnabled } from './modules/registry'
+import { Admin } from './modules/Admin'
 import { BidSummary } from './modules/BidSummary'
 import { ChangeOrders } from './modules/ChangeOrders'
+import { Copilot } from './modules/Copilot'
 import { DailyDiary } from './modules/DailyDiary'
 import { DataTools } from './modules/DataTools'
 import { EstimateEntry } from './modules/EstimateEntry'
@@ -14,30 +17,16 @@ import { ResourcePlanner } from './modules/ResourcePlanner'
 import { Safety } from './modules/Safety'
 import { TimeCard } from './modules/TimeCard'
 import { AppStoreProvider } from './store/AppStore'
+import { useStore } from './store/context'
 import type { RouteId } from './types'
-
-const ROUTES: RouteId[] = [
-  'overview',
-  'bid-entry',
-  'bid-summary',
-  'job-cost',
-  'timecard',
-  'production',
-  'diary',
-  'changes',
-  'dispatch',
-  'fleet',
-  'safety',
-  'rate-book',
-  'data-tools',
-]
 
 function readRoute(): RouteId {
   const hash = window.location.hash.replace('#/', '').replace('#', '')
-  return ROUTES.includes(hash as RouteId) ? (hash as RouteId) : 'overview'
+  return ALL_ROUTE_IDS.includes(hash as RouteId) ? (hash as RouteId) : 'overview'
 }
 
 function Shell() {
+  const { state, dispatch } = useStore()
   const [route, setRoute] = useState<RouteId>(readRoute)
 
   useEffect(() => {
@@ -52,21 +41,31 @@ function Shell() {
     setRoute(next)
   }
 
+  const jump = (next: RouteId, extras?: { estimateId?: string; jobId?: string }) => {
+    if (extras?.estimateId) dispatch({ type: 'selectEstimate', id: extras.estimateId })
+    if (extras?.jobId) dispatch({ type: 'selectJob', id: extras.jobId })
+    go(next)
+  }
+
+  const visibleRoute = isRouteEnabled(route, state.enabledModules) ? route : 'overview'
+
   return (
-    <Layout route={route} onRoute={go}>
-      {route === 'overview' ? <Overview onRoute={go} /> : null}
-      {route === 'bid-entry' ? <EstimateEntry /> : null}
-      {route === 'bid-summary' ? <BidSummary onRoute={go} /> : null}
-      {route === 'job-cost' ? <JobCosting /> : null}
-      {route === 'timecard' ? <TimeCard /> : null}
-      {route === 'production' ? <ProductionHistory /> : null}
-      {route === 'diary' ? <DailyDiary /> : null}
-      {route === 'changes' ? <ChangeOrders /> : null}
-      {route === 'dispatch' ? <ResourcePlanner /> : null}
-      {route === 'fleet' ? <Fleet /> : null}
-      {route === 'safety' ? <Safety /> : null}
-      {route === 'rate-book' ? <RateBook /> : null}
-      {route === 'data-tools' ? <DataTools /> : null}
+    <Layout route={visibleRoute} onRoute={go} onJump={jump}>
+      {visibleRoute === 'overview' ? <Overview onRoute={go} /> : null}
+      {visibleRoute === 'bid-entry' ? <EstimateEntry /> : null}
+      {visibleRoute === 'bid-summary' ? <BidSummary onRoute={go} /> : null}
+      {visibleRoute === 'job-cost' ? <JobCosting /> : null}
+      {visibleRoute === 'timecard' ? <TimeCard /> : null}
+      {visibleRoute === 'production' ? <ProductionHistory /> : null}
+      {visibleRoute === 'diary' ? <DailyDiary /> : null}
+      {visibleRoute === 'changes' ? <ChangeOrders /> : null}
+      {visibleRoute === 'dispatch' ? <ResourcePlanner /> : null}
+      {visibleRoute === 'fleet' ? <Fleet /> : null}
+      {visibleRoute === 'safety' ? <Safety /> : null}
+      {visibleRoute === 'rate-book' ? <RateBook /> : null}
+      {visibleRoute === 'data-tools' ? <DataTools /> : null}
+      {visibleRoute === 'copilot' ? <Copilot onJump={jump} /> : null}
+      {visibleRoute === 'admin' ? <Admin /> : null}
     </Layout>
   )
 }

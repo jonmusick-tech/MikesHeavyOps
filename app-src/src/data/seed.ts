@@ -1,5 +1,7 @@
 import { costCodeFromBidItem, crewHoursFromProd, estimateTotals } from '../lib/calc'
 import { addDays, startOfWeek, weekdayLabel } from '../lib/format'
+import { blankCompany, blankUsers, defaultAiSettings, defaultCompany, defaultUsers } from './defaults'
+import { defaultEnabledModules } from '../modules/registry'
 import { createSeedRateBook } from './rateBook'
 import type {
   Activity,
@@ -774,7 +776,7 @@ export function createSeedState(): AppState {
 
   return {
     schemaVersion: SCHEMA_VERSION,
-    company: { name: 'Sonoran Civil Constructors', city: 'Tucson, AZ' },
+    company: defaultCompany(),
     rateBook: createSeedRateBook(),
     estimates: [i10, marana, avra],
     jobs: [jobI10, jobMarana],
@@ -797,13 +799,17 @@ export function createSeedState(): AppState {
     activeJobId: 'job-i10',
     selectedBidItemId: 'bi-300',
     selectedActivityId: 'ac-300a',
+    users: defaultUsers(),
+    previewRole: 'Owner / Admin',
+    enabledModules: defaultEnabledModules(),
+    ai: defaultAiSettings(),
   }
 }
 
 export function createBlankState(): AppState {
   return {
     schemaVersion: SCHEMA_VERSION,
-    company: { name: 'My Company', city: '' },
+    company: blankCompany(),
     rateBook: {
       laborClasses: [],
       employees: [],
@@ -828,6 +834,10 @@ export function createBlankState(): AppState {
     activeJobId: '',
     selectedBidItemId: '',
     selectedActivityId: '',
+    users: blankUsers(),
+    previewRole: 'Owner / Admin',
+    enabledModules: defaultEnabledModules(),
+    ai: defaultAiSettings(),
   }
 }
 
