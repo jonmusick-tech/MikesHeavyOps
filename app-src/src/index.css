@@ -131,3 +131,19 @@ table.data tr:hover td {
 .flag-green { color: var(--color-good); }
 .flag-amber { color: var(--color-warn); }
 .flag-red { color: var(--color-bad); }
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body,
+  main {
+    background: white !important;
+  }
+  .panel {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+}

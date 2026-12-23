@@ -1,11 +1,13 @@
 import { bidItemTotals, estimateTotals } from '../lib/calc'
+import { exportBidSummaryCsv } from '../lib/export'
 import { money, moneyExact, num, parseNum, pct } from '../lib/format'
 import { useStore } from '../store/context'
-import { Button, Field, Kpi, Panel, ScrollTable, TextInput } from '../components/ui'
-import type { RouteId } from '../types'
+import { Button, EmptyState, Field, Kpi, Panel, ScrollTable, Select, TextInput } from '../components/ui'
+import type { EstimateStatus, RouteId } from '../types'
 
 export function BidSummary({ onRoute }: { onRoute: (route: RouteId) => void }) {
   const { dispatch, estimate } = useStore()
+  if (!estimate) return <EmptyState title="No estimate selected" detail="Create an estimate in Estimate Entry first." />
   const totals = estimateTotals(estimate)
   const spread = [...estimate.competitors]
     .map((row) => (row.name.includes('this bid') ? { ...row, amount: totals.bidTotal } : row))
@@ -18,25 +20,46 @@ export function BidSummary({ onRoute }: { onRoute: (route: RouteId) => void }) {
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Bid Summary & Markup</h1>
           <p className="text-sm text-[#5c6b78]">
-            {estimate.number} · {estimate.name}
+            {estimate.number} · {estimate.name} · {estimate.owner}
           </p>
         </div>
-        <Button
-          tone="amber"
-          onClick={() => {
-            dispatch({ type: 'pushEstimate', estimateId: estimate.id })
-            onRoute('job-cost')
-          }}
-        >
-          Push Estimate to HeavyJob
-        </Button>
+        <div className="no-print flex flex-wrap gap-2">
+          <Select
+            value={estimate.status}
+            onChange={(e) => dispatch({ type: 'updateEstimate', id: estimate.id, patch: { status: e.target.value as EstimateStatus } })}
+            className="w-36"
+          >
+            <option>Bidding</option>
+            <option>Submitted</option>
+            <option>Won</option>
+            <option>Lost</option>
+          </Select>
+          <Button onClick={() => exportBidSummaryCsv(estimate)}>Export Bid Summary CSV</Button>
+          <Button onClick={() => window.print()}>Print / PDF Bid Sheet</Button>
+          <Button
+            tone="amber"
+            onClick={() => {
+              if (estimate.status !== 'Won') {
+                dispatch({ type: 'updateEstimate', id: estimate.id, patch: { status: 'Won' } })
+              }
+              dispatch({ type: 'convertWonBid', estimateId: estimate.id })
+              onRoute('job-cost')
+            }}
+          >
+            Convert Won Bid → Active Job
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Direct Cost" value={money(totals.direct)} />
-        <Kpi label="Indirects" value={money(totals.indirects)} />
-        <Kpi label="Markup" value={money(totals.markup)} hint={`Bond ${pct(estimate.bondPct)} · OH ${pct(estimate.overheadPct)} · Profit ${pct(estimate.profitPct)}`} />
-        <Kpi label="Bid Total" value={money(totals.bidTotal)} hint={`Spread rank ${rank} of ${spread.length}`} />
+        <Kpi label="Direct Cost" value={money(totals.direct)} hint={`Labor ${money(totals.labor + totals.burden)} · Equip ${money(totals.equipOwn + totals.equipOp)}`} />
+        <Kpi label="Material / Sub" value={money(totals.permMat + totals.constMat + totals.subcontract + totals.trucking)} />
+        <Kpi
+          label="Markup"
+          value={money(totals.markup)}
+          hint={`OH ${pct(estimate.overheadPct)} · Bond ${pct(estimate.bondPct)} · Tax ${pct(estimate.taxPct)} · Profit ${pct(estimate.profitPct)}`}
+        />
+        <Kpi label="Bid Total" value={money(totals.bidTotal)} hint={spread.length ? `Spread rank ${rank} of ${spread.length}` : estimate.status} />
       </div>
 
       <div className="grid gap-3 xl:grid-cols-2">
@@ -60,16 +83,13 @@ export function BidSummary({ onRoute }: { onRoute: (route: RouteId) => void }) {
 
         <Panel title="Markup / Pricing">
           <div className="space-y-3">
-            <Slider
-              label="Bond %"
-              value={estimate.bondPct}
-              onChange={(bondPct) => dispatch({ type: 'updateEstimate', id: estimate.id, patch: { bondPct } })}
-            />
+            <Slider label="Bond %" value={estimate.bondPct} onChange={(bondPct) => dispatch({ type: 'updateEstimate', id: estimate.id, patch: { bondPct } })} />
             <Slider
               label="Overhead %"
               value={estimate.overheadPct}
               onChange={(overheadPct) => dispatch({ type: 'updateEstimate', id: estimate.id, patch: { overheadPct } })}
             />
+            <Slider label="Tax %" value={estimate.taxPct} onChange={(taxPct) => dispatch({ type: 'updateEstimate', id: estimate.id, patch: { taxPct } })} />
             <Slider
               label="Profit %"
               value={estimate.profitPct}
@@ -82,11 +102,14 @@ export function BidSummary({ onRoute }: { onRoute: (route: RouteId) => void }) {
                 onChange={(e) => dispatch({ type: 'updateEstimate', id: estimate.id, patch: { indirects: parseNum(e.target.value) } })}
               />
             </Field>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                tone={estimate.balanced ? 'navy' : 'ghost'}
-                onClick={() => dispatch({ type: 'updateEstimate', id: estimate.id, patch: { balanced: true } })}
-              >
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Read label="Overhead $" value={moneyExact(totals.overhead)} />
+              <Read label="Bond $" value={moneyExact(totals.bond)} />
+              <Read label="Tax $" value={moneyExact(totals.tax)} />
+              <Read label="Profit $" value={moneyExact(totals.profit)} />
+            </div>
+            <div className="no-print flex flex-wrap gap-2">
+              <Button tone={estimate.balanced ? 'navy' : 'ghost'} onClick={() => dispatch({ type: 'updateEstimate', id: estimate.id, patch: { balanced: true } })}>
                 Balanced Bid
               </Button>
               <Button
@@ -96,15 +119,11 @@ export function BidSummary({ onRoute }: { onRoute: (route: RouteId) => void }) {
                 Unbalanced Bid
               </Button>
             </div>
-            <p className="text-[12px] text-[#5c6b78]">
-              Balanced pricing spreads markup evenly across biditems. Unbalanced mode lets you override unit bid prices in the pricing
-              grid — useful for front-loading mobilization or protecting production items.
-            </p>
           </div>
         </Panel>
       </div>
 
-      <Panel title="Biditem Pricing">
+      <Panel title="Bid Item Pricing">
         <ScrollTable>
           <table className="data min-w-[860px]">
             <thead>
@@ -191,6 +210,15 @@ function CostRow({ label, value, hours }: { label: string; value: number; hours?
       <td>{label}</td>
       <td className="tabular text-right font-semibold">{hours ? num(value, 1) : moneyExact(value)}</td>
     </tr>
+  )
+}
+
+function Read({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[10px] font-semibold uppercase tracking-wide text-[#5c6b78]">{label}</div>
+      <div className="tabular font-semibold">{value}</div>
+    </div>
   )
 }
 

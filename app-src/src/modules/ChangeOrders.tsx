@@ -1,26 +1,53 @@
 import { useState } from 'react'
 import { money, parseNum, uid } from '../lib/format'
 import { useStore } from '../store/context'
-import { Button, Field, Kpi, Panel, ScrollTable, Select, TextInput } from '../components/ui'
+import { Button, EmptyState, Field, Kpi, Panel, ScrollTable, Select, TextInput } from '../components/ui'
 import type { PcoStatus } from '../types'
 
 export function ChangeOrders() {
   const { state, dispatch, job } = useStore()
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [amount, setAmount] = useState(0)
   const [costCodeId, setCostCodeId] = useState(job?.costCodes[0]?.id ?? '')
   const [tm, setTm] = useState(false)
   const [notes, setNotes] = useState('')
 
-  if (!job) return <div className="panel p-4">No HeavyJob project selected.</div>
+  if (!job) return <EmptyState title="No job selected" detail="Select a HeavyJob project to manage change orders." />
   const orders = state.changeOrders.filter((row) => row.jobId === job.id)
   const approved = orders.filter((row) => row.status === 'Approved').reduce((sum, row) => sum + row.amount, 0)
   const pending = orders.filter((row) => row.status !== 'Approved').reduce((sum, row) => sum + row.amount, 0)
 
+  const save = () => {
+    if (!title.trim()) return
+    if (editingId) {
+      dispatch({ type: 'updateChangeOrder', id: editingId, patch: { title, amount, costCodeId, tm, notes } })
+    } else {
+      dispatch({
+        type: 'addChangeOrder',
+        order: {
+          id: uid('pco'),
+          jobId: job.id,
+          number: `PCO-${String(orders.length + 20).padStart(3, '0')}`,
+          title,
+          costCodeId: costCodeId || job.costCodes[0]?.id || '',
+          amount,
+          status: 'Draft',
+          tm,
+          notes,
+        },
+      })
+    }
+    setEditingId(null)
+    setTitle('')
+    setAmount(0)
+    setNotes('')
+  }
+
   return (
     <div className="space-y-3">
       <div>
-        <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Change Orders & T&M</h1>
+        <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Change Orders</h1>
         <p className="text-sm text-[#5c6b78]">
           {job.number} · {job.name}
         </p>
@@ -31,7 +58,7 @@ export function ChangeOrders() {
         <Kpi label="Revised Contract" value={money(job.contractValue + approved)} hint={`Pending ${money(pending)}`} />
       </div>
 
-      <Panel title="New Potential Change Order">
+      <Panel title={editingId ? 'Edit Change Order' : 'New Potential Change Order'}>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Title">
             <TextInput value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -61,30 +88,8 @@ export function ChangeOrders() {
           </div>
         </div>
         <div className="mt-3">
-          <Button
-            tone="amber"
-            onClick={() => {
-              if (!title.trim()) return
-              dispatch({
-                type: 'addChangeOrder',
-                order: {
-                  id: uid('pco'),
-                  jobId: job.id,
-                  number: `PCO-${String(orders.length + 20).padStart(3, '0')}`,
-                  title,
-                  costCodeId,
-                  amount,
-                  status: 'Draft',
-                  tm,
-                  notes,
-                },
-              })
-              setTitle('')
-              setAmount(0)
-              setNotes('')
-            }}
-          >
-            Create Draft PCO
+          <Button tone="amber" onClick={save}>
+            {editingId ? 'Save Change Order' : 'Create Draft PCO'}
           </Button>
         </div>
       </Panel>
@@ -114,16 +119,31 @@ export function ChangeOrders() {
                   <td>{job.costCodes.find((code) => code.id === order.costCodeId)?.code}</td>
                   <td>{order.tm ? 'T&M' : 'LS'}</td>
                   <td className="tabular">{money(order.amount)}</td>
-                  <td>{order.status}</td>
                   <td>
-                    <Select
-                      value={order.status}
-                      onChange={(e) => dispatch({ type: 'setChangeStatus', id: order.id, status: e.target.value as PcoStatus })}
-                    >
+                    <Select value={order.status} onChange={(e) => dispatch({ type: 'setChangeStatus', id: order.id, status: e.target.value as PcoStatus })}>
                       <option>Draft</option>
                       <option>Submitted</option>
                       <option>Approved</option>
                     </Select>
+                  </td>
+                  <td className="space-x-2">
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => {
+                        setEditingId(order.id)
+                        setTitle(order.title)
+                        setAmount(order.amount)
+                        setCostCodeId(order.costCodeId)
+                        setTm(order.tm)
+                        setNotes(order.notes)
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button type="button" className="text-[#b42318]" onClick={() => dispatch({ type: 'deleteChangeOrder', id: order.id })}>
+                      Delete
+                    </button>
                   </td>
                 </tr>
               ))}

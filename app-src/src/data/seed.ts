@@ -1,4 +1,6 @@
 import { costCodeFromBidItem, crewHoursFromProd, estimateTotals } from '../lib/calc'
+import { addDays, startOfWeek, weekdayLabel } from '../lib/format'
+import { createSeedRateBook } from './rateBook'
 import type {
   Activity,
   AppState,
@@ -7,14 +9,18 @@ import type {
   DispatchAssignment,
   Equipment,
   Estimate,
+  FieldNote,
   Job,
   ProdMode,
   Resource,
   ResourceKind,
-  SafetyLog,
+  SafetyRecord,
   TimeCard,
+  TimeCardLine,
+  TmTicket,
   WorkOrder,
 } from '../types'
+import { SCHEMA_VERSION } from '../types'
 
 function res(
   id: string,
@@ -85,6 +91,7 @@ function activity(
     prodRate,
     crewCode,
     crewHours,
+    crewSize: 6,
     productivity: prodRate,
     crewComplement: complement,
     resources,
@@ -110,10 +117,12 @@ function i10Estimate(): Estimate {
     owner: 'Arizona Department of Transportation',
     location: 'Marana / Tucson, AZ',
     bidDate: '2026-03-12',
-    status: 'Awarded',
+    status: 'Won',
     bondPct: 1.2,
     overheadPct: 8.5,
+    taxPct: 0,
     profitPct: 7.0,
+    convertedJobId: 'job-i10',
     indirects: 486000,
     balanced: true,
     competitors: [
@@ -211,10 +220,12 @@ function maranaEstimate(): Estimate {
     owner: 'Town of Marana',
     location: 'Marana, AZ',
     bidDate: '2026-05-21',
-    status: 'Awarded',
+    status: 'Won',
     bondPct: 1.1,
     overheadPct: 9,
+    taxPct: 0,
     profitPct: 6.5,
+    convertedJobId: 'job-marana',
     indirects: 142000,
     balanced: true,
     competitors: [
@@ -293,6 +304,7 @@ function avraEstimate(): Estimate {
     status: 'Bidding',
     bondPct: 1.0,
     overheadPct: 8,
+    taxPct: 5.6,
     profitPct: 8,
     indirects: 68000,
     balanced: true,
@@ -384,20 +396,46 @@ function jobFromEstimate(estimate: Estimate, jobId: string, jobNumber: string, s
   }
 }
 
+function line(
+  id: string,
+  costCodeId: string,
+  employeeId: string,
+  laborClassId: string,
+  laborRate: number,
+  burdenPct: number,
+  regularHrs: number,
+  otHrs: number,
+  equipmentId: string,
+  equipHrs: number,
+  equipRate: number,
+  qtyInstalled: number,
+): TimeCardLine {
+  return {
+    id,
+    costCodeId,
+    employeeId,
+    laborClassId,
+    regularHrs,
+    otHrs,
+    dtHrs: 0,
+    equipmentId,
+    equipHrs,
+    qtyInstalled,
+    laborRate,
+    burdenPct,
+    equipRate,
+  }
+}
+
 function cardsForI10(job: Job): TimeCard[] {
   const byCode = Object.fromEntries(job.costCodes.map((c) => [c.code, c.id]))
-  const mk = (
-    id: string,
-    date: string,
-    diary: string,
-    weather: string,
-    lines: TimeCard['lines'],
-  ): TimeCard => ({
+  const mk = (id: string, date: string, diary: string, weather: string, lines: TimeCard['lines']): TimeCard => ({
     id,
     jobId: job.id,
     date,
     foreman: 'Luis Herrera',
     weather,
+    shift: 'Day',
     diary,
     crewSize: 8,
     laborRate: 32.5,
@@ -407,31 +445,31 @@ function cardsForI10(job: Job): TimeCard[] {
   })
   return [
     mk('tc-i10-1', '2026-11-16', 'Night MOT in place. Cleared south ROW to Sta 214.', 'Clear, 68F', [
-      { costCodeId: byCode['200'], regularHrs: 64, otHrs: 8, dtHrs: 0, equipHrs: 28, qtyInstalled: 2.4 },
+      line('tl-i10-1', byCode['200'], 'emp-luis', 'lc-fm', 42, 38, 64, 8, 'eq-d6', 28, 120, 2.4),
     ]),
     mk('tc-i10-2', '2026-11-18', 'Roadway excavation Sta 198-214. Haul to waste site 3.', 'Clear, 71F', [
-      { costCodeId: byCode['300'], regularHrs: 80, otHrs: 10, dtHrs: 0, equipHrs: 36, qtyInstalled: 4120 },
+      line('tl-i10-2', byCode['300'], 'emp-op1', 'lc-op', 36, 36, 80, 10, 'eq-336', 36, 147, 4120),
     ]),
     mk('tc-i10-3', '2026-11-20', 'Continued cut. Soft material slowed 336 production.', 'Windy, 64F', [
-      { costCodeId: byCode['300'], regularHrs: 96, otHrs: 24, dtHrs: 0, equipHrs: 52, qtyInstalled: 2140 },
+      line('tl-i10-3', byCode['300'], 'emp-op1', 'lc-op', 36, 36, 96, 24, 'eq-336', 52, 147, 2140),
     ]),
     mk('tc-i10-4', '2026-12-02', 'Started 24" RCP at lateral 4. Rock trench 40 LF.', 'Clear, 62F', [
-      { costCodeId: byCode['400'], regularHrs: 88, otHrs: 16, dtHrs: 0, equipHrs: 36, qtyInstalled: 142 },
+      line('tl-i10-4', byCode['400'], 'emp-pl1', 'lc-pl', 29, 35, 88, 16, 'eq-336', 36, 147, 142),
     ]),
     mk('tc-i10-5', '2026-12-04', 'RCP production recovered after rock hammer mobilized.', 'Clear, 66F', [
-      { costCodeId: byCode['400'], regularHrs: 72, otHrs: 0, dtHrs: 0, equipHrs: 28, qtyInstalled: 248 },
+      line('tl-i10-5', byCode['400'], 'emp-pl1', 'lc-pl', 29, 35, 72, 0, 'eq-336', 28, 147, 248),
     ]),
     mk('tc-i10-6', '2026-12-09', 'ABC on westbound frontage. Density tests passing.', 'Clear, 59F', [
-      { costCodeId: byCode['500'], regularHrs: 60, otHrs: 4, dtHrs: 0, equipHrs: 26, qtyInstalled: 1680 },
+      line('tl-i10-6', byCode['500'], 'emp-op2', 'lc-op', 36, 36, 60, 4, 'eq-140', 26, 112, 1680),
     ]),
     mk('tc-i10-7', '2026-12-11', 'ABC and fine grade. Water truck supporting compaction.', 'Clear, 61F', [
-      { costCodeId: byCode['500'], regularHrs: 64, otHrs: 0, dtHrs: 0, equipHrs: 24, qtyInstalled: 1540 },
+      line('tl-i10-7', byCode['500'], 'emp-op2', 'lc-op', 36, 36, 64, 0, 'eq-wt', 24, 50, 1540),
     ]),
     mk('tc-i10-8', '2026-12-16', 'HMA intermediate lift WB Sta 200-208. Plant delay 45 min.', 'Clear, 58F', [
-      { costCodeId: byCode['600'], regularHrs: 70, otHrs: 6, dtHrs: 0, equipHrs: 32, qtyInstalled: 820 },
+      line('tl-i10-8', byCode['600'], 'emp-luis', 'lc-fm', 42, 38, 70, 6, 'eq-pv', 32, 165, 820),
     ]),
     mk('tc-i10-9', '2026-12-18', 'Curb & gutter east ramp. Stringline checked by ADOT.', 'Clear, 57F', [
-      { costCodeId: byCode['700'], regularHrs: 56, otHrs: 0, dtHrs: 0, equipHrs: 18, qtyInstalled: 640 },
+      line('tl-i10-9', byCode['700'], 'emp-lab1', 'lc-lab', 24, 34, 56, 0, 'eq-950', 18, 99, 640),
     ]),
   ]
 }
@@ -444,6 +482,7 @@ function cardsForMarana(job: Job): TimeCard[] {
     date,
     foreman: 'Marisol Vega',
     weather: 'Clear, 63F',
+    shift: 'Day',
     diary,
     crewSize: 7,
     laborRate: 31.8,
@@ -453,77 +492,247 @@ function cardsForMarana(job: Job): TimeCard[] {
   })
   return [
     mk('tc-m-1', '2026-12-08', 'Channel excavation north of Grier. Export to basin.', [
-      { costCodeId: byCode['600'], regularHrs: 56, otHrs: 4, dtHrs: 0, equipHrs: 22, qtyInstalled: 1860 },
+      line('tl-m-1', byCode['600'], 'emp-op2', 'lc-op', 36, 36, 56, 4, 'eq-336b', 22, 147, 1860),
     ]),
     mk('tc-m-2', '2026-12-10', '36" RCP Sta 12+40 to 14+10. Bedding tight.', [
-      { costCodeId: byCode['200'], regularHrs: 63, otHrs: 0, dtHrs: 0, equipHrs: 24, qtyInstalled: 168 },
+      line('tl-m-2', byCode['200'], 'emp-pl1', 'lc-pl', 29, 35, 63, 0, 'eq-336b', 24, 147, 168),
     ]),
     mk('tc-m-3', '2026-12-15', 'Set 6 box sections. Crane inspection complete.', [
-      { costCodeId: byCode['300'], regularHrs: 49, otHrs: 6, dtHrs: 0, equipHrs: 20, qtyInstalled: 36 },
+      line('tl-m-3', byCode['300'], 'emp-marisol', 'lc-fm', 42, 38, 49, 6, 'eq-cr', 20, 182, 36),
     ]),
     mk('tc-m-4', '2026-12-17', 'Formed HW-2. Rebar inspection passed.', [
-      { costCodeId: byCode['400'], regularHrs: 42, otHrs: 0, dtHrs: 0, equipHrs: 8, qtyInstalled: 1 },
+      line('tl-m-4', byCode['400'], 'emp-lab2', 'lc-lab', 24, 34, 42, 0, 'eq-950b', 8, 99, 1),
     ]),
     mk('tc-m-5', '2026-12-19', 'Riprap at outlet. Channel trim remaining.', [
-      { costCodeId: byCode['500'], regularHrs: 28, otHrs: 0, dtHrs: 0, equipHrs: 12, qtyInstalled: 140 },
-      { costCodeId: byCode['600'], regularHrs: 28, otHrs: 0, dtHrs: 0, equipHrs: 10, qtyInstalled: 640 },
+      line('tl-m-5a', byCode['500'], 'emp-op2', 'lc-op', 36, 36, 28, 0, 'eq-336b', 12, 147, 140),
+      line('tl-m-5b', byCode['600'], 'emp-lab1', 'lc-lab', 24, 34, 28, 0, 'eq-336b', 10, 147, 640),
     ]),
   ]
 }
 
 function equipmentFleet(): Equipment[] {
+  const unit = (
+    id: string,
+    code: string,
+    name: string,
+    klass: string,
+    hourMeter: number,
+    lastPmHours: number,
+    assignedJobId: string | null,
+    preTrip: Equipment['preTrip'],
+    ownershipRate: number,
+    operatingRate: number,
+    status: Equipment['status'] = 'Active',
+    pmInterval = 250,
+  ): Equipment => ({
+    id,
+    code,
+    name,
+    makeModel: name,
+    klass,
+    hourMeter,
+    mileMeter: Math.round(hourMeter * 0.4),
+    pmInterval,
+    lastPmHours,
+    hourlyRate: ownershipRate + operatingRate,
+    status,
+    assignedJobId,
+    preTrip,
+    ownershipRate,
+    operatingRate,
+  })
   return [
-    { id: 'eq-336', code: 'EX-336', name: 'CAT 336 Excavator', klass: 'Excavator', hourMeter: 6842, pmInterval: 250, lastPmHours: 6620, status: 'On Job', assignedJobId: 'job-i10', preTrip: 'Pass', ownershipRate: 85, operatingRate: 62 },
-    { id: 'eq-336b', code: 'EX-336B', name: 'CAT 336 Excavator', klass: 'Excavator', hourMeter: 4210, pmInterval: 250, lastPmHours: 4188, status: 'On Job', assignedJobId: 'job-marana', preTrip: 'Pass', ownershipRate: 85, operatingRate: 62 },
-    { id: 'eq-d6', code: 'DZ-D6', name: 'CAT D6 Dozer', klass: 'Dozer', hourMeter: 9124, pmInterval: 250, lastPmHours: 9010, status: 'On Job', assignedJobId: 'job-i10', preTrip: 'Pass', ownershipRate: 72, operatingRate: 48 },
-    { id: 'eq-950', code: 'LD-950', name: 'CAT 950 Loader', klass: 'Loader', hourMeter: 7730, pmInterval: 250, lastPmHours: 7510, status: 'On Job', assignedJobId: 'job-i10', preTrip: 'Due', ownershipRate: 58, operatingRate: 41 },
-    { id: 'eq-950b', code: 'LD-950B', name: 'CAT 950 Loader', klass: 'Loader', hourMeter: 5102, pmInterval: 250, lastPmHours: 4980, status: 'On Job', assignedJobId: 'job-marana', preTrip: 'Pass', ownershipRate: 58, operatingRate: 41 },
-    { id: 'eq-wt', code: 'WT-04', name: 'Water Truck 4,000 gal', klass: 'Truck', hourMeter: 3888, pmInterval: 300, lastPmHours: 3610, status: 'On Job', assignedJobId: 'job-i10', preTrip: 'Pass', ownershipRate: 28, operatingRate: 22 },
-    { id: 'eq-pv', code: 'PV-01', name: 'Asphalt Paver', klass: 'Paver', hourMeter: 2944, pmInterval: 200, lastPmHours: 2860, status: 'On Job', assignedJobId: 'job-i10', preTrip: 'Pass', ownershipRate: 95, operatingRate: 70 },
-    { id: 'eq-rl', code: 'RL-02', name: 'Smooth Drum Roller', klass: 'Roller', hourMeter: 4550, pmInterval: 250, lastPmHours: 4480, status: 'Available', assignedJobId: null, preTrip: 'Pass', ownershipRate: 32, operatingRate: 24 },
-    { id: 'eq-140', code: 'MG-140', name: 'CAT 140 Motor Grader', klass: 'Grader', hourMeter: 8011, pmInterval: 250, lastPmHours: 7760, status: 'In Shop', assignedJobId: null, preTrip: 'Fail', ownershipRate: 68, operatingRate: 44 },
-    { id: 'eq-cr', code: 'CR-90', name: 'Hydraulic Crane 90T', klass: 'Crane', hourMeter: 2660, pmInterval: 200, lastPmHours: 2580, status: 'On Job', assignedJobId: 'job-marana', preTrip: 'Pass', ownershipRate: 110, operatingRate: 72 },
+    unit('eq-336', 'EX-336', 'CAT 336 Excavator', 'Excavator', 6842, 6620, 'job-i10', 'Pass', 85, 62),
+    unit('eq-336b', 'EX-336B', 'CAT 336 Excavator', 'Excavator', 4210, 4188, 'job-marana', 'Pass', 85, 62),
+    unit('eq-d6', 'DZ-D6', 'CAT D6 Dozer', 'Dozer', 9124, 9010, 'job-i10', 'Pass', 72, 48),
+    unit('eq-950', 'LD-950', 'CAT 950 Loader', 'Loader', 7730, 7510, 'job-i10', 'Due', 58, 41, 'PM Due'),
+    unit('eq-950b', 'LD-950B', 'CAT 950 Loader', 'Loader', 5102, 4980, 'job-marana', 'Pass', 58, 41),
+    unit('eq-wt', 'WT-04', 'Water Truck 4,000 gal', 'Truck', 3888, 3610, 'job-i10', 'Pass', 28, 22, 'Active', 300),
+    unit('eq-pv', 'PV-01', 'Asphalt Paver', 'Paver', 2944, 2860, 'job-i10', 'Pass', 95, 70, 'Active', 200),
+    unit('eq-rl', 'RL-02', 'Smooth Drum Roller', 'Roller', 4550, 4480, null, 'Pass', 32, 24),
+    unit('eq-140', 'MG-140', 'CAT 140 Motor Grader', 'Grader', 8011, 7760, null, 'Fail', 68, 44, 'Down'),
+    unit('eq-cr', 'CR-90', 'Hydraulic Crane 90T', 'Crane', 2660, 2580, 'job-marana', 'Pass', 110, 72, 'Active', 200),
   ]
 }
 
 function workOrders(): WorkOrder[] {
   return [
-    { id: 'wo-1', equipmentId: 'eq-140', number: 'WO-4418', description: 'Circle drive leak and moldboard wear edges', priority: 'High', status: 'In Progress', opened: '2026-12-14', hours: 18 },
-    { id: 'wo-2', equipmentId: 'eq-950', number: 'WO-4421', description: 'PM 250-hr service and hydraulic filter', priority: 'Normal', status: 'Open', opened: '2026-12-18', hours: 4 },
-    { id: 'wo-3', equipmentId: 'eq-d6', number: 'WO-4390', description: 'Undercarriage inspection — completed', priority: 'Normal', status: 'Complete', opened: '2026-12-03', hours: 6 },
+    {
+      id: 'wo-1',
+      equipmentId: 'eq-140',
+      number: 'WO-4418',
+      description: 'Circle drive leak and moldboard wear edges',
+      priority: 'High',
+      status: 'In Progress',
+      opened: '2026-12-14',
+      hours: 18,
+      partsCost: 2400,
+      laborCost: 1260,
+      isPm: false,
+    },
+    {
+      id: 'wo-2',
+      equipmentId: 'eq-950',
+      number: 'WO-4421',
+      description: 'PM 250-hr service and hydraulic filter',
+      priority: 'Normal',
+      status: 'Open',
+      opened: '2026-12-18',
+      hours: 4,
+      partsCost: 380,
+      laborCost: 280,
+      isPm: true,
+    },
+    {
+      id: 'wo-3',
+      equipmentId: 'eq-d6',
+      number: 'WO-4390',
+      description: 'Undercarriage inspection — completed',
+      priority: 'Normal',
+      status: 'Closed',
+      opened: '2026-12-03',
+      hours: 6,
+      partsCost: 150,
+      laborCost: 420,
+      isPm: false,
+    },
   ]
 }
 
 function dispatchBoard(): DispatchAssignment[] {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const weekStart = startOfWeek()
+  const days = Array.from({ length: 6 }, (_, index) => addDays(weekStart, index))
   const rows: DispatchAssignment[] = []
-  const push = (day: string, jobId: string, kind: DispatchAssignment['kind'], resourceId: string, resourceName: string) => {
-    rows.push({ id: `dp-${rows.length + 1}`, day, jobId, kind, resourceId, resourceName })
+  const push = (date: string, jobId: string, kind: DispatchAssignment['kind'], resourceId: string, resourceName: string) => {
+    rows.push({
+      id: `dp-${rows.length + 1}`,
+      date,
+      day: weekdayLabel(date),
+      shift: 'Day',
+      jobId,
+      kind,
+      resourceId,
+      resourceName,
+    })
   }
-  for (const day of days) {
-    push(day, 'job-i10', 'foreman', 'fm-luis', 'Luis Herrera')
-    push(day, 'job-marana', 'foreman', 'fm-marisol', 'Marisol Vega')
-    push(day, 'job-i10', 'crew', 'crew-exc', 'EXC-01 Earthwork')
-    push(day, 'job-marana', 'crew', 'crew-pipe', 'PIPE-02 Pipe')
-    push(day, 'job-i10', 'equipment', 'eq-336', 'CAT 336 Excavator')
-    push(day, 'job-i10', 'equipment', 'eq-d6', 'CAT D6 Dozer')
-    push(day, 'job-marana', 'equipment', 'eq-336b', 'CAT 336 Excavator B')
-    push(day, 'job-marana', 'equipment', 'eq-cr', 'Hydraulic Crane 90T')
+  for (const date of days) {
+    push(date, 'job-i10', 'foreman', 'emp-luis', 'Luis Herrera')
+    push(date, 'job-marana', 'foreman', 'emp-marisol', 'Marisol Vega')
+    push(date, 'job-i10', 'crew', 'crew-exc', 'EXC-01 Earthwork')
+    push(date, 'job-marana', 'crew', 'crew-pipe', 'PIPE-02 Pipe')
+    push(date, 'job-i10', 'equipment', 'eq-336', 'CAT 336 Excavator')
+    push(date, 'job-i10', 'equipment', 'eq-d6', 'CAT D6 Dozer')
+    push(date, 'job-marana', 'equipment', 'eq-336b', 'CAT 336 Excavator B')
+    push(date, 'job-marana', 'equipment', 'eq-cr', 'Hydraulic Crane 90T')
   }
-  push('Wed', 'job-i10', 'equipment', 'eq-950', 'CAT 950 Loader')
-  push('Wed', 'job-marana', 'equipment', 'eq-950', 'CAT 950 Loader')
-  push('Thu', 'job-i10', 'crew', 'crew-pave', 'PAVE-01 Paving')
-  push('Fri', 'job-i10', 'equipment', 'eq-pv', 'Asphalt Paver')
-  push('Fri', 'job-i10', 'equipment', 'eq-wt', 'Water Truck')
+  const wed = days[2]
+  const thu = days[3]
+  const fri = days[4]
+  push(wed, 'job-i10', 'equipment', 'eq-950', 'CAT 950 Loader')
+  push(wed, 'job-marana', 'equipment', 'eq-950', 'CAT 950 Loader')
+  push(thu, 'job-i10', 'crew', 'crew-pave', 'PAVE-01 Paving')
+  push(fri, 'job-i10', 'equipment', 'eq-pv', 'Asphalt Paver')
+  push(fri, 'job-i10', 'equipment', 'eq-wt', 'Water Truck')
   return rows
 }
 
-function safetyLogs(): SafetyLog[] {
+function safetyLogs(): SafetyRecord[] {
   return [
-    { id: 'sf-1', jobId: 'job-i10', date: '2026-12-16', type: 'JHA', topic: 'Night paving adjacent to live traffic', foreman: 'Luis Herrera', crewSigned: 11, crewSize: 11, hazards: 'Backing trucks, hot mix burns, MOT intrusion' },
-    { id: 'sf-2', jobId: 'job-i10', date: '2026-12-18', type: 'Toolbox Talk', topic: 'Trench access and spoil pile setback', foreman: 'Luis Herrera', crewSigned: 8, crewSize: 8, hazards: 'Cave-in, utilities, swing radius' },
-    { id: 'sf-3', jobId: 'job-marana', date: '2026-12-15', type: 'JHA', topic: 'Precast box pick with 90T crane', foreman: 'Marisol Vega', crewSigned: 7, crewSize: 7, hazards: 'Suspended load, pinch points, overhead lines' },
-    { id: 'sf-4', jobId: 'job-marana', date: '2026-12-19', type: 'Toolbox Talk', topic: 'Silica and concrete washout', foreman: 'Marisol Vega', crewSigned: 6, crewSize: 7, hazards: 'Silica dust, washout containment' },
+    {
+      id: 'sf-1',
+      jobId: 'job-i10',
+      date: '2026-12-16',
+      kind: 'JHA',
+      status: 'Open',
+      topic: 'Night paving adjacent to live traffic',
+      foreman: 'Luis Herrera',
+      crewSigned: 11,
+      crewSize: 11,
+      attendees: ['Luis Herrera', 'Jake Morales'],
+      hazards: 'Backing trucks, hot mix burns, MOT intrusion',
+      notes: '',
+    },
+    {
+      id: 'sf-2',
+      jobId: 'job-i10',
+      date: '2026-12-18',
+      kind: 'Toolbox Talk',
+      status: 'Closed',
+      topic: 'Trench access and spoil pile setback',
+      foreman: 'Luis Herrera',
+      crewSigned: 8,
+      crewSize: 8,
+      attendees: ['Luis Herrera', 'Sofia Ruiz'],
+      hazards: 'Cave-in, utilities, swing radius',
+      notes: '',
+    },
+    {
+      id: 'sf-3',
+      jobId: 'job-marana',
+      date: '2026-12-15',
+      kind: 'JHA',
+      status: 'Open',
+      topic: 'Precast box pick with 90T crane',
+      foreman: 'Marisol Vega',
+      crewSigned: 7,
+      crewSize: 7,
+      attendees: ['Marisol Vega'],
+      hazards: 'Suspended load, pinch points, overhead lines',
+      notes: '',
+    },
+    {
+      id: 'sf-4',
+      jobId: 'job-marana',
+      date: '2026-12-19',
+      kind: 'Toolbox Talk',
+      status: 'Open',
+      topic: 'Silica and concrete washout',
+      foreman: 'Marisol Vega',
+      crewSigned: 6,
+      crewSize: 7,
+      attendees: ['Marisol Vega', 'Ben Carter'],
+      hazards: 'Silica dust, washout containment',
+      notes: '',
+    },
+  ]
+}
+
+function fieldNotes(): FieldNote[] {
+  return [
+    {
+      id: 'fn-1',
+      jobId: 'job-i10',
+      date: '2026-12-18',
+      author: 'Luis Herrera',
+      weather: 'Clear, 57F',
+      notes: 'ADOT inspector accepted curb stringline on east ramp. Night MOT remains in place.',
+    },
+    {
+      id: 'fn-2',
+      jobId: 'job-marana',
+      date: '2026-12-19',
+      author: 'Marisol Vega',
+      weather: 'Clear, 63F',
+      notes: 'Outlet riprap placed. Channel trim remaining after first storm.',
+    },
+  ]
+}
+
+function tmTickets(): TmTicket[] {
+  return [
+    {
+      id: 'tm-1',
+      jobId: 'job-i10',
+      number: 'TM-017',
+      date: '2026-12-03',
+      title: 'Rock trench 24" RCP lateral 4',
+      costCodeId: 'cc-bi-400',
+      status: 'Submitted',
+      notes: 'Rock hammer and extra bedding directed by ADOT.',
+      labor: [{ id: 'tml-1', employeeId: 'emp-op1', description: 'Operator rock hammer', hours: 16, rate: 36 }],
+      equipment: [{ id: 'tme-1', equipmentId: 'eq-336', description: 'CAT 336 with hammer', hours: 16, rate: 147 }],
+      materials: [{ id: 'tmm-1', materialId: 'mat-bed', description: 'Extra bedding', qty: 40, unit: 'TN', unitCost: 18.4 }],
+    },
   ]
 }
 
@@ -564,12 +773,23 @@ export function createSeedState(): AppState {
   const jobMarana = jobFromEstimate(marana, 'job-marana', 'JOB-0312', '2026-11-03', 'Active')
 
   return {
+    schemaVersion: SCHEMA_VERSION,
+    company: { name: 'Sonoran Civil Constructors', city: 'Tucson, AZ' },
+    rateBook: createSeedRateBook(),
     estimates: [i10, marana, avra],
     jobs: [jobI10, jobMarana],
     timecards: [...cardsForI10(jobI10), ...cardsForMarana(jobMarana)],
+    fieldNotes: fieldNotes(),
+    tmTickets: tmTickets(),
     changeOrders: changeOrders(),
     dispatch: dispatchBoard(),
     equipment: equipmentFleet(),
+    meterReadings: [
+      { id: 'mr-1', equipmentId: 'eq-336', date: '2026-12-18', hours: 6842, miles: 2736, notes: 'End of shift' },
+    ],
+    fuelEntries: [
+      { id: 'fl-1', equipmentId: 'eq-336', date: '2026-12-18', gallons: 86, cost: 318, meterHours: 6842, notes: 'Yard fill' },
+    ],
     workOrders: workOrders(),
     safety: safetyLogs(),
     incidentFreeSince: '2026-04-12',
@@ -577,6 +797,37 @@ export function createSeedState(): AppState {
     activeJobId: 'job-i10',
     selectedBidItemId: 'bi-300',
     selectedActivityId: 'ac-300a',
+  }
+}
+
+export function createBlankState(): AppState {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    company: { name: 'My Company', city: '' },
+    rateBook: {
+      laborClasses: [],
+      employees: [],
+      equipmentClasses: [],
+      materials: [],
+      subcontractors: [],
+    },
+    estimates: [],
+    jobs: [],
+    timecards: [],
+    fieldNotes: [],
+    tmTickets: [],
+    changeOrders: [],
+    dispatch: [],
+    equipment: [],
+    meterReadings: [],
+    fuelEntries: [],
+    workOrders: [],
+    safety: [],
+    incidentFreeSince: new Date().toISOString().slice(0, 10),
+    activeEstimateId: '',
+    activeJobId: '',
+    selectedBidItemId: '',
+    selectedActivityId: '',
   }
 }
 

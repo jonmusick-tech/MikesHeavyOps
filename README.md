@@ -1,18 +1,20 @@
 # HeavyOps
 
-Unofficial HCSS-style civil construction suite demo. HeavyOps is a client-side Vite + React app inspired by HeavyBid, HeavyJob, Resource Planner, Equipment360, and HeavyJob Safety. It is not affiliated with Heavy Construction Systems Specialists, LLC.
+Unofficial HCSS-style civil construction suite. HeavyOps is a client-side Vite + React app inspired by HeavyBid, HeavyJob, Resource Planner, Equipment360, and HeavyJob Safety. It is not affiliated with Heavy Construction Systems Specialists, LLC.
 
-**Live demo:** [https://jonmusick-tech.github.io/MikesHeavyOps/](https://jonmusick-tech.github.io/MikesHeavyOps/)
+**Live app:** [https://jonmusick-tech.github.io/MikesHeavyOps/](https://jonmusick-tech.github.io/MikesHeavyOps/)
 
 ## Modules
 
-- **HeavyBid** — estimate entry, bid summary, markup, and push-to-job
-- **HeavyJob** — job costing, foreman timecards, production history, and change orders
-- **Resource Planner** — weekly crew and equipment dispatch
-- **Equipment360** — fleet hour meters, PM, pre-trip, and shop work orders
-- **Safety** — JHAs, toolbox talks, sign-off counts, and incident-free days
+- **HeavyBid** — create, edit, duplicate, and delete estimates; bid items and activities with production rates; Rate Book resource assignments; live bid math; convert a won bid to an active job; CSV and print/PDF bid sheet
+- **HeavyJob** — jobs and cost codes, daily time cards, production history, daily diary, T&M tickets, and change orders with live job-cost rollups
+- **Resource Planner** — daily/weekly crew and equipment dispatch, conflict detection, copy previous day, and filters
+- **Equipment360** — fleet units, meter readings, fuel, PM, and work orders
+- **Safety** — JHAs, pre-trip inspections that can open work orders, toolbox talks, and incident / near-miss reports
+- **Rate Book / Settings** — employees, labor classes, equipment classes, materials, and subcontractors
+- **Data Tools** — JSON backup/restore, module CSVs, blank workspace, and demo reset
 
-Demo jobs are Arizona heavy-civil / DOT work. All data stays in the browser (`localStorage`); there is no backend.
+Sample jobs are Arizona heavy-civil / DOT work. All data stays in the browser (`localStorage`); there is no backend.
 
 ## Repository layout
 

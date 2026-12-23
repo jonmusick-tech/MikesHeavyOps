@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { Layout } from './components/Layout'
 import { BidSummary } from './modules/BidSummary'
 import { ChangeOrders } from './modules/ChangeOrders'
+import { DailyDiary } from './modules/DailyDiary'
+import { DataTools } from './modules/DataTools'
 import { EstimateEntry } from './modules/EstimateEntry'
 import { Fleet } from './modules/Fleet'
 import { JobCosting } from './modules/JobCosting'
 import { Overview } from './modules/Overview'
 import { ProductionHistory } from './modules/ProductionHistory'
+import { RateBook } from './modules/RateBook'
 import { ResourcePlanner } from './modules/ResourcePlanner'
 import { Safety } from './modules/Safety'
 import { TimeCard } from './modules/TimeCard'
@@ -20,10 +23,13 @@ const ROUTES: RouteId[] = [
   'job-cost',
   'timecard',
   'production',
+  'diary',
   'changes',
   'dispatch',
   'fleet',
   'safety',
+  'rate-book',
+  'data-tools',
 ]
 
 function readRoute(): RouteId {
@@ -54,10 +60,13 @@ function Shell() {
       {route === 'job-cost' ? <JobCosting /> : null}
       {route === 'timecard' ? <TimeCard /> : null}
       {route === 'production' ? <ProductionHistory /> : null}
+      {route === 'diary' ? <DailyDiary /> : null}
       {route === 'changes' ? <ChangeOrders /> : null}
       {route === 'dispatch' ? <ResourcePlanner /> : null}
       {route === 'fleet' ? <Fleet /> : null}
       {route === 'safety' ? <Safety /> : null}
+      {route === 'rate-book' ? <RateBook /> : null}
+      {route === 'data-tools' ? <DataTools /> : null}
     </Layout>
   )
 }
