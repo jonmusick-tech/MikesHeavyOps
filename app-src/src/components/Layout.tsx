@@ -51,18 +51,14 @@ export function Layout({
       <div className="border-b border-white/10 px-4 py-4">
         <div className="flex items-center gap-2">
           <div className="grid h-9 w-9 place-items-center rounded text-[#1a1406]" style={{ background: accent }}>
-            {state.company.initials ? (
-              <span className="text-[11px] font-bold">{state.company.initials}</span>
-            ) : (
-              <Truck size={18} />
-            )}
+            <Truck size={18} />
           </div>
           <div className="min-w-0">
             <div className="truncate font-[family-name:var(--font-display)] text-lg font-bold tracking-wide text-white">
-              {state.company.name || 'HeavyOps'}
+              HeavyOps
             </div>
             <div className="text-[10px] uppercase tracking-[0.12em]" style={{ color: accent }}>
-              Heavy civil operations
+              HCSS Construction Suite
             </div>
           </div>
         </div>
@@ -127,9 +123,18 @@ export function Layout({
               {open ? <X size={18} /> : <Menu size={18} />}
             </button>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold">{state.company.name || 'HeavyOps'}</div>
-              <div className="truncate text-[11px]" style={{ color: accent }}>
-                {state.company.location || state.company.city || 'Civil construction operations'}
+              <div className="truncate text-sm font-semibold">HeavyOps</div>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className="inline-flex max-w-full truncate rounded px-1.5 py-0.5 text-[11px] font-semibold text-[#1a1406]"
+                  style={{ background: accent }}
+                  title={state.company.name || 'Company'}
+                >
+                  {state.company.name || 'Company'}
+                </span>
+                <span className="hidden truncate text-[11px] text-white/70 sm:inline">
+                  {state.company.location || state.company.city || 'Civil construction operations'}
+                </span>
               </div>
             </div>
             <button

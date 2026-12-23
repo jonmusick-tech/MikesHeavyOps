@@ -12,14 +12,20 @@ import { USER_ROLES, type AiProviderKind, type UserAccount, type UserRole } from
 type Tab = 'users' | 'company' | 'modules' | 'ai' | 'auth' | 'data'
 
 export function Admin() {
+  const { state } = useStore()
   const [tab, setTab] = useState<Tab>('users')
+  const companyName = state.company.name || 'Company'
 
   return (
     <div className="space-y-3">
       <PageHeader
         title="Admin & Accounts"
-        subtitle="Beta workspace controls. There is no login wall — role preview shows how accounts will work later."
+        subtitle={`Active company: ${companyName}. Beta workspace controls — there is no login wall.`}
       />
+      <div className="inline-flex max-w-full items-center gap-2 rounded border border-[#d7d0c3] bg-[#fffdf8] px-2.5 py-1.5">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5c6b78]">Active company</span>
+        <span className="truncate text-sm font-semibold text-[#0b1c2c]">{companyName}</span>
+      </div>
       <div className="no-print flex flex-wrap gap-2">
         {(
           [
@@ -249,7 +255,7 @@ function CompanyTab() {
         </Field>
       </div>
       <p className="mt-3 text-[12px] text-[#5c6b78]">
-        Company name updates the header immediately and prints on bid sheets and job cost reports. New estimates pick up the default markup rates.
+        Company name updates the active company badge in the top bar and prints on bid sheets and job cost reports. HeavyOps stays the product title. New estimates pick up the default markup rates.
       </p>
     </Panel>
   )
