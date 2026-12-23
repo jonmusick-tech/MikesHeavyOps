@@ -1,24 +1,18 @@
 import { useEffect, useMemo, useReducer, type ReactNode } from 'react'
-import { costCodeFromBidItem, crewHoursFromProd, estimateTotals, prodRateFromHours, scaleCrewResources } from '../lib/calc'
-import { uid } from '../lib/format'
-import { createSeedState } from '../data/seed'
-import type { Activity, AppState, Estimate, Job } from '../types'
+import { createBlankState, createSeedState } from '../data/seed'
+import {
+  costCodeFromBidItem,
+  crewHoursFromProd,
+  estimateTotals,
+  pmDue,
+  prodRateFromHours,
+  scaleCrewResources,
+} from '../lib/calc'
+import { todayIso, uid, weekdayLabel } from '../lib/format'
+import { loadState, persistState } from '../lib/migrate'
+import type { Activity, AppState, BidItem, Estimate, Job, Resource, ResourceKind } from '../types'
 import type { StoreAction } from './actions'
 import { StoreContext, type StoreValue } from './context'
-
-const STORAGE_KEY = 'heavyops-demo-v1'
-
-function loadState(): AppState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return createSeedState()
-    const parsed = JSON.parse(raw) as AppState
-    if (!parsed.estimates?.length || !parsed.jobs?.length) return createSeedState()
-    return parsed
-  } catch {
-    return createSeedState()
-  }
-}
 
 function mapEstimate(state: AppState, estimateId: string, fn: (estimate: Estimate) => Estimate): AppState {
   return {
@@ -46,12 +40,137 @@ function mapActivity(
   }
 }
 
+function cloneEstimate(estimate: Estimate): Estimate {
+  const bidItems: BidItem[] = estimate.bidItems.map((item) => {
+    const itemId = uid('bi')
+    return {
+      ...item,
+      id: itemId,
+      activities: item.activities.map((activity) => ({
+        ...activity,
+        id: uid('ac'),
+        resources: activity.resources.map((resource) => ({ ...resource, id: uid('rs') })),
+      })),
+    }
+  })
+  return {
+    ...estimate,
+    id: uid('est'),
+    number: `${estimate.number}-COPY`,
+    name: `${estimate.name} (Copy)`,
+    status: 'Bidding',
+    convertedJobId: undefined,
+    bidItems,
+  }
+}
+
+function resourceFromRateBook(state: AppState, kind: ResourceKind, rateBookId?: string): Resource {
+  if (rateBookId) {
+    const labor = state.rateBook.laborClasses.find((row) => row.id === rateBookId)
+    if (labor) {
+      return {
+        id: uid('rs'),
+        code: labor.code,
+        description: labor.name,
+        kind: 'Labor',
+        qty: 1,
+        unit: 'HR',
+        unitCost: labor.baseRate,
+        burdenPct: labor.burdenPct,
+        ownershipRate: 0,
+        operatingRate: 0,
+        crewTied: true,
+        rateBookId,
+      }
+    }
+    const equip = state.rateBook.equipmentClasses.find((row) => row.id === rateBookId)
+    if (equip) {
+      return {
+        id: uid('rs'),
+        code: equip.code,
+        description: equip.name,
+        kind: 'Equipment',
+        qty: 1,
+        unit: 'HR',
+        unitCost: equip.ownershipRate + equip.operatingRate,
+        burdenPct: 0,
+        ownershipRate: equip.ownershipRate,
+        operatingRate: equip.operatingRate,
+        crewTied: true,
+        rateBookId,
+      }
+    }
+    const material = state.rateBook.materials.find((row) => row.id === rateBookId)
+    if (material) {
+      return {
+        id: uid('rs'),
+        code: material.code,
+        description: material.description,
+        kind: material.kind,
+        qty: 1,
+        unit: material.unit,
+        unitCost: material.unitCost,
+        burdenPct: 0,
+        ownershipRate: 0,
+        operatingRate: 0,
+        crewTied: false,
+        rateBookId,
+      }
+    }
+    const sub = state.rateBook.subcontractors.find((row) => row.id === rateBookId)
+    if (sub) {
+      return {
+        id: uid('rs'),
+        code: sub.code,
+        description: sub.name,
+        kind: 'Subcontract',
+        qty: 1,
+        unit: sub.unit,
+        unitCost: sub.unitCost,
+        burdenPct: 0,
+        ownershipRate: 0,
+        operatingRate: 0,
+        crewTied: false,
+        rateBookId,
+      }
+    }
+  }
+  return {
+    id: uid('rs'),
+    code: kind === 'Labor' ? 'L-NEW' : kind === 'Equipment' ? 'E-NEW' : 'M-NEW',
+    description: `New ${kind}`,
+    kind,
+    qty: 1,
+    unit: kind === 'Labor' || kind === 'Equipment' ? 'HR' : 'EA',
+    unitCost: kind === 'Labor' ? 28 : 50,
+    burdenPct: kind === 'Labor' ? 35 : 0,
+    ownershipRate: kind === 'Equipment' ? 40 : 0,
+    operatingRate: kind === 'Equipment' ? 30 : 0,
+    crewTied: kind === 'Labor' || kind === 'Equipment',
+  }
+}
+
+function nextSelection(state: AppState): Pick<AppState, 'activeEstimateId' | 'activeJobId' | 'selectedBidItemId' | 'selectedActivityId'> {
+  const estimate = state.estimates.find((row) => row.id === state.activeEstimateId) ?? state.estimates[0]
+  const job = state.jobs.find((row) => row.id === state.activeJobId) ?? state.jobs[0]
+  return {
+    activeEstimateId: estimate?.id ?? '',
+    activeJobId: job?.id ?? '',
+    selectedBidItemId: estimate?.bidItems[0]?.id ?? '',
+    selectedActivityId: estimate?.bidItems[0]?.activities[0]?.id ?? '',
+  }
+}
+
 function reducer(state: AppState, action: StoreAction): AppState {
   switch (action.type) {
     case 'reset':
       return createSeedState()
+    case 'blank':
+      return createBlankState()
     case 'hydrate':
       return action.state
+    case 'updateCompany':
+      return { ...state, company: { ...state.company, ...action.patch } }
     case 'selectEstimate': {
       const estimate = state.estimates.find((row) => row.id === action.id)
       const first = estimate?.bidItems[0]
@@ -73,19 +192,39 @@ function reducer(state: AppState, action: StoreAction): AppState {
         selectedActivityId: action.activityId ?? item?.activities[0]?.id ?? '',
       }
     }
+    case 'createEstimate':
+      return {
+        ...state,
+        estimates: [...state.estimates, action.estimate],
+        activeEstimateId: action.estimate.id,
+        selectedBidItemId: action.estimate.bidItems[0]?.id ?? '',
+        selectedActivityId: action.estimate.bidItems[0]?.activities[0]?.id ?? '',
+      }
     case 'updateEstimate':
       return mapEstimate(state, action.id, (estimate) => ({ ...estimate, ...action.patch }))
+    case 'duplicateEstimate': {
+      const source = state.estimates.find((row) => row.id === action.id)
+      if (!source) return state
+      const copy = cloneEstimate(source)
+      return {
+        ...state,
+        estimates: [...state.estimates, copy],
+        activeEstimateId: copy.id,
+        selectedBidItemId: copy.bidItems[0]?.id ?? '',
+        selectedActivityId: copy.bidItems[0]?.activities[0]?.id ?? '',
+      }
+    }
+    case 'deleteEstimate': {
+      const next = { ...state, estimates: state.estimates.filter((row) => row.id !== action.id) }
+      return { ...next, ...nextSelection(next) }
+    }
     case 'updateBidItem':
       return mapEstimate(state, action.estimateId, (estimate) => ({
         ...estimate,
-        bidItems: estimate.bidItems.map((item) =>
-          item.id === action.bidItemId ? { ...item, ...action.patch } : item,
-        ),
+        bidItems: estimate.bidItems.map((item) => (item.id === action.bidItemId ? { ...item, ...action.patch } : item)),
       }))
     case 'addBidItem': {
-      const nextNumber = String(
-        (state.estimates.find((row) => row.id === action.estimateId)?.bidItems.length ?? 0) * 100 + 100,
-      )
+      const nextNumber = String((state.estimates.find((row) => row.id === action.estimateId)?.bidItems.length ?? 0) * 100 + 100)
       const bidItemId = uid('bi')
       const activityId = uid('ac')
       const next = mapEstimate(state, action.estimateId, (estimate) => ({
@@ -95,7 +234,7 @@ function reducer(state: AppState, action: StoreAction): AppState {
           {
             id: bidItemId,
             number: nextNumber,
-            description: 'New Biditem',
+            description: 'New Bid Item',
             quantity: 1,
             unit: 'LS',
             unbalancedUnitPrice: null,
@@ -103,7 +242,7 @@ function reducer(state: AppState, action: StoreAction): AppState {
               {
                 id: activityId,
                 code: 'A',
-                description: 'New Biditem',
+                description: 'New Bid Item',
                 quantity: 1,
                 unit: 'LS',
                 calendarHrs: 10,
@@ -112,6 +251,7 @@ function reducer(state: AppState, action: StoreAction): AppState {
                 prodRate: 1,
                 crewCode: 'EXC-01',
                 crewHours: 1,
+                crewSize: 4,
                 productivity: 1,
                 crewComplement: 'Foreman, operator, laborer',
                 resources: [],
@@ -122,6 +262,47 @@ function reducer(state: AppState, action: StoreAction): AppState {
       }))
       return { ...next, selectedBidItemId: bidItemId, selectedActivityId: activityId }
     }
+    case 'deleteBidItem': {
+      const next = mapEstimate(state, action.estimateId, (estimate) => ({
+        ...estimate,
+        bidItems: estimate.bidItems.filter((item) => item.id !== action.bidItemId),
+      }))
+      return { ...next, ...nextSelection(next), activeEstimateId: action.estimateId }
+    }
+    case 'addActivity': {
+      const activityId = uid('ac')
+      const next = mapEstimate(state, action.estimateId, (estimate) => ({
+        ...estimate,
+        bidItems: estimate.bidItems.map((item) =>
+          item.id !== action.bidItemId
+            ? item
+            : {
+                ...item,
+                activities: [
+                  ...item.activities,
+                  {
+                    id: activityId,
+                    code: String.fromCharCode(65 + item.activities.length),
+                    description: 'New activity',
+                    quantity: item.quantity,
+                    unit: item.unit,
+                    calendarHrs: 10,
+                    shiftHrs: 10,
+                    prodMode: 'UH',
+                    prodRate: 1,
+                    crewCode: 'EXC-01',
+                    crewHours: item.quantity,
+                    crewSize: 4,
+                    productivity: 1,
+                    crewComplement: '',
+                    resources: [],
+                  },
+                ],
+              },
+        ),
+      }))
+      return { ...next, selectedBidItemId: action.bidItemId, selectedActivityId: activityId }
+    }
     case 'updateActivity':
       return mapEstimate(state, action.estimateId, (estimate) =>
         mapActivity(estimate, action.bidItemId, action.activityId, (activity) => {
@@ -131,6 +312,15 @@ function reducer(state: AppState, action: StoreAction): AppState {
             return { ...next, crewHours, resources: scaleCrewResources(activity, crewHours) }
           }
           return next
+        }),
+      )
+    case 'deleteActivity':
+      return mapEstimate(state, action.estimateId, (estimate) =>
+        ({
+          ...estimate,
+          bidItems: estimate.bidItems.map((item) =>
+            item.id !== action.bidItemId ? item : { ...item, activities: item.activities.filter((row) => row.id !== action.activityId) },
+          ),
         }),
       )
     case 'setProdRate':
@@ -165,31 +355,14 @@ function reducer(state: AppState, action: StoreAction): AppState {
       return mapEstimate(state, action.estimateId, (estimate) =>
         mapActivity(estimate, action.bidItemId, action.activityId, (activity) => ({
           ...activity,
-          resources: activity.resources.map((resource) =>
-            resource.id === action.resourceId ? { ...resource, ...action.patch } : resource,
-          ),
+          resources: activity.resources.map((resource) => (resource.id === action.resourceId ? { ...resource, ...action.patch } : resource)),
         })),
       )
     case 'addResource':
       return mapEstimate(state, action.estimateId, (estimate) =>
         mapActivity(estimate, action.bidItemId, action.activityId, (activity) => ({
           ...activity,
-          resources: [
-            ...activity.resources,
-            {
-              id: uid('rs'),
-              code: action.kind === 'Labor' ? 'L-NEW' : action.kind === 'Equipment' ? 'E-NEW' : 'M-NEW',
-              description: `New ${action.kind}`,
-              kind: action.kind,
-              qty: 1,
-              unit: action.kind === 'Labor' || action.kind === 'Equipment' ? 'HR' : 'EA',
-              unitCost: action.kind === 'Labor' ? 28 : 50,
-              burdenPct: action.kind === 'Labor' ? 35 : 0,
-              ownershipRate: action.kind === 'Equipment' ? 40 : 0,
-              operatingRate: action.kind === 'Equipment' ? 30 : 0,
-              crewTied: false,
-            },
-          ],
+          resources: [...activity.resources, resourceFromRateBook(state, action.kind, action.rateBookId)],
         })),
       )
     case 'removeResource':
@@ -199,7 +372,7 @@ function reducer(state: AppState, action: StoreAction): AppState {
           resources: activity.resources.filter((resource) => resource.id !== action.resourceId),
         })),
       )
-    case 'pushEstimate': {
+    case 'convertWonBid': {
       const estimate = state.estimates.find((row) => row.id === action.estimateId)
       if (!estimate) return state
       const existing = state.jobs.find((job) => job.sourceEstimateId === estimate.id)
@@ -211,52 +384,332 @@ function reducer(state: AppState, action: StoreAction): AppState {
         owner: estimate.owner,
         location: estimate.location,
         contractValue: totals.bidTotal,
-        startDate: existing?.startDate ?? new Date().toISOString().slice(0, 10),
+        startDate: existing?.startDate ?? todayIso(),
         status: 'Active',
         sourceEstimateId: estimate.id,
         costCodes: estimate.bidItems.map((item) => costCodeFromBidItem(item, estimate)),
       }
       return {
         ...state,
-        estimates: state.estimates.map((row) => (row.id === estimate.id ? { ...row, status: 'Pushed' } : row)),
+        estimates: state.estimates.map((row) =>
+          row.id === estimate.id ? { ...row, status: 'Won', convertedJobId: job.id } : row,
+        ),
         jobs: existing ? state.jobs.map((row) => (row.id === existing.id ? job : row)) : [...state.jobs, job],
         activeJobId: job.id,
       }
     }
-    case 'submitTimecard':
-      return { ...state, timecards: [...state.timecards, action.card] }
+    case 'createJob':
+      return { ...state, jobs: [...state.jobs, action.job], activeJobId: action.job.id }
+    case 'updateJob':
+      return { ...state, jobs: state.jobs.map((job) => (job.id === action.id ? { ...job, ...action.patch } : job)) }
+    case 'deleteJob': {
+      const next = {
+        ...state,
+        jobs: state.jobs.filter((job) => job.id !== action.id),
+        timecards: state.timecards.filter((card) => card.jobId !== action.id),
+        fieldNotes: state.fieldNotes.filter((note) => note.jobId !== action.id),
+        tmTickets: state.tmTickets.filter((ticket) => ticket.jobId !== action.id),
+        changeOrders: state.changeOrders.filter((order) => order.jobId !== action.id),
+        dispatch: state.dispatch.filter((row) => row.jobId !== action.id),
+      }
+      return { ...next, ...nextSelection(next) }
+    }
+    case 'addCostCode':
+      return {
+        ...state,
+        jobs: state.jobs.map((job) => (job.id === action.jobId ? { ...job, costCodes: [...job.costCodes, action.costCode] } : job)),
+      }
+    case 'updateCostCode':
+      return {
+        ...state,
+        jobs: state.jobs.map((job) =>
+          job.id !== action.jobId
+            ? job
+            : { ...job, costCodes: job.costCodes.map((code) => (code.id === action.costCodeId ? { ...code, ...action.patch } : code)) },
+        ),
+      }
+    case 'deleteCostCode':
+      return {
+        ...state,
+        jobs: state.jobs.map((job) =>
+          job.id !== action.jobId ? job : { ...job, costCodes: job.costCodes.filter((code) => code.id !== action.costCodeId) },
+        ),
+      }
+    case 'saveTimecard': {
+      const exists = state.timecards.some((card) => card.id === action.card.id)
+      return {
+        ...state,
+        timecards: exists ? state.timecards.map((card) => (card.id === action.card.id ? action.card : card)) : [...state.timecards, action.card],
+      }
+    }
+    case 'deleteTimecard':
+      return { ...state, timecards: state.timecards.filter((card) => card.id !== action.id) }
+    case 'saveFieldNote': {
+      const exists = state.fieldNotes.some((note) => note.id === action.note.id)
+      return {
+        ...state,
+        fieldNotes: exists ? state.fieldNotes.map((note) => (note.id === action.note.id ? action.note : note)) : [action.note, ...state.fieldNotes],
+      }
+    }
+    case 'deleteFieldNote':
+      return { ...state, fieldNotes: state.fieldNotes.filter((note) => note.id !== action.id) }
+    case 'saveTmTicket': {
+      const exists = state.tmTickets.some((ticket) => ticket.id === action.ticket.id)
+      return {
+        ...state,
+        tmTickets: exists
+          ? state.tmTickets.map((ticket) => (ticket.id === action.ticket.id ? action.ticket : ticket))
+          : [action.ticket, ...state.tmTickets],
+      }
+    }
+    case 'deleteTmTicket':
+      return { ...state, tmTickets: state.tmTickets.filter((ticket) => ticket.id !== action.id) }
     case 'addChangeOrder':
       return { ...state, changeOrders: [...state.changeOrders, action.order] }
+    case 'updateChangeOrder':
+      return {
+        ...state,
+        changeOrders: state.changeOrders.map((order) => (order.id === action.id ? { ...order, ...action.patch } : order)),
+      }
+    case 'deleteChangeOrder':
+      return { ...state, changeOrders: state.changeOrders.filter((order) => order.id !== action.id) }
     case 'setChangeStatus':
       return {
         ...state,
-        changeOrders: state.changeOrders.map((order) =>
-          order.id === action.id ? { ...order, status: action.status } : order,
-        ),
+        changeOrders: state.changeOrders.map((order) => (order.id === action.id ? { ...order, status: action.status } : order)),
       }
+    case 'saveDispatch': {
+      const exists = state.dispatch.some((row) => row.id === action.assignment.id)
+      return {
+        ...state,
+        dispatch: exists
+          ? state.dispatch.map((row) => (row.id === action.assignment.id ? action.assignment : row))
+          : [...state.dispatch, action.assignment],
+      }
+    }
+    case 'deleteDispatch':
+      return { ...state, dispatch: state.dispatch.filter((row) => row.id !== action.id) }
     case 'moveDispatch':
       return {
         ...state,
         dispatch: state.dispatch.map((row) =>
-          row.id === action.id ? { ...row, jobId: action.jobId, day: action.day } : row,
+          row.id === action.id ? { ...row, jobId: action.jobId, date: action.date, day: weekdayLabel(action.date) } : row,
         ),
       }
-    case 'addDispatch':
-      return { ...state, dispatch: [...state.dispatch, action.assignment] }
+    case 'copyDispatchDay': {
+      const copies = state.dispatch
+        .filter((row) => row.date === action.fromDate)
+        .map((row) => ({
+          ...row,
+          id: uid('dp'),
+          date: action.toDate,
+          day: weekdayLabel(action.toDate),
+        }))
+      const remaining = state.dispatch.filter((row) => row.date !== action.toDate)
+      return { ...state, dispatch: [...remaining, ...copies] }
+    }
+    case 'saveEquipment': {
+      const exists = state.equipment.some((row) => row.id === action.unit.id)
+      return {
+        ...state,
+        equipment: exists ? state.equipment.map((row) => (row.id === action.unit.id ? action.unit : row)) : [...state.equipment, action.unit],
+      }
+    }
     case 'updateEquipment':
       return {
         ...state,
-        equipment: state.equipment.map((row) => (row.id === action.id ? { ...row, ...action.patch } : row)),
+        equipment: state.equipment.map((row) => {
+          if (row.id !== action.id) return row
+          const next = { ...row, ...action.patch }
+          if (next.status !== 'Retired' && next.status !== 'Down' && pmDue(next)) next.status = 'PM Due'
+          if (next.status === 'PM Due' && !pmDue(next)) next.status = 'Active'
+          return next
+        }),
       }
-    case 'addWorkOrder':
-      return { ...state, workOrders: [action.order, ...state.workOrders] }
-    case 'setWorkOrderStatus':
+    case 'retireEquipment':
       return {
         ...state,
-        workOrders: state.workOrders.map((row) => (row.id === action.id ? { ...row, status: action.status } : row)),
+        equipment: state.equipment.map((row) => (row.id === action.id ? { ...row, status: 'Retired', assignedJobId: null } : row)),
       }
-    case 'addSafety':
-      return { ...state, safety: [action.log, ...state.safety] }
+    case 'deleteEquipment':
+      return { ...state, equipment: state.equipment.filter((row) => row.id !== action.id) }
+    case 'addMeterReading': {
+      const unit = state.equipment.find((row) => row.id === action.reading.equipmentId)
+      return {
+        ...state,
+        meterReadings: [action.reading, ...state.meterReadings],
+        equipment: state.equipment.map((row) =>
+          row.id === action.reading.equipmentId
+            ? {
+                ...row,
+                hourMeter: Math.max(row.hourMeter, action.reading.hours),
+                mileMeter: Math.max(row.mileMeter, action.reading.miles),
+                status: row.status === 'Retired' || row.status === 'Down' ? row.status : pmDue({ ...row, hourMeter: Math.max(row.hourMeter, action.reading.hours) }) ? 'PM Due' : 'Active',
+              }
+            : row,
+        ),
+        ...(unit ? {} : {}),
+      }
+    }
+    case 'addFuelEntry':
+      return { ...state, fuelEntries: [action.entry, ...state.fuelEntries] }
+    case 'saveWorkOrder': {
+      const exists = state.workOrders.some((row) => row.id === action.order.id)
+      const workOrders = exists
+        ? state.workOrders.map((row) => (row.id === action.order.id ? action.order : row))
+        : [action.order, ...state.workOrders]
+      const criticalOpen = action.order.priority === 'Critical' && action.order.status !== 'Closed'
+      return {
+        ...state,
+        workOrders,
+        equipment: state.equipment.map((unit) =>
+          unit.id === action.order.equipmentId && criticalOpen ? { ...unit, status: 'Down' } : unit,
+        ),
+      }
+    }
+    case 'setWorkOrderStatus': {
+      const order = state.workOrders.find((row) => row.id === action.id)
+      if (!order) return state
+      const workOrders = state.workOrders.map((row) => (row.id === action.id ? { ...row, status: action.status } : row))
+      return {
+        ...state,
+        workOrders,
+        equipment: state.equipment.map((unit) => {
+          if (unit.id !== order.equipmentId) return unit
+          if (action.status === 'Closed' && order.isPm) {
+            return { ...unit, lastPmHours: unit.hourMeter, status: unit.status === 'Retired' ? 'Retired' : 'Active', preTrip: 'Pass' }
+          }
+          if (action.status === 'Closed') {
+            const stillDown = workOrders.some(
+              (row) => row.equipmentId === unit.id && row.status !== 'Closed' && (row.priority === 'Critical' || row.priority === 'High'),
+            )
+            return { ...unit, status: stillDown ? 'Down' : pmDue(unit) ? 'PM Due' : 'Active' }
+          }
+          if (order.priority === 'Critical' || order.priority === 'High') {
+            return { ...unit, status: 'Down' }
+          }
+          return unit
+        }),
+      }
+    }
+    case 'deleteWorkOrder':
+      return { ...state, workOrders: state.workOrders.filter((row) => row.id !== action.id) }
+    case 'saveSafety': {
+      const exists = state.safety.some((row) => row.id === action.record.id)
+      return {
+        ...state,
+        safety: exists ? state.safety.map((row) => (row.id === action.record.id ? action.record : row)) : [action.record, ...state.safety],
+        incidentFreeSince:
+          (action.record.kind === 'Incident' || action.record.kind === 'Near Miss') && action.record.kind === 'Incident'
+            ? action.record.date
+            : state.incidentFreeSince,
+      }
+    }
+    case 'deleteSafety':
+      return { ...state, safety: state.safety.filter((row) => row.id !== action.id) }
+    case 'closeSafety':
+      return { ...state, safety: state.safety.map((row) => (row.id === action.id ? { ...row, status: 'Closed' } : row)) }
+    case 'inspectionToWorkOrder': {
+      const record = state.safety.find((row) => row.id === action.safetyId)
+      if (!record?.equipmentId) return state
+      const failed = (record.inspectionItems ?? []).filter((item) => !item.pass)
+      const orderId = uid('wo')
+      const order = {
+        id: orderId,
+        equipmentId: record.equipmentId,
+        number: `WO-${4400 + state.workOrders.length + 1}`,
+        description: `Failed pre-trip: ${failed.map((item) => item.label).join(', ') || record.topic}`,
+        priority: 'High' as const,
+        status: 'Open' as const,
+        opened: todayIso(),
+        hours: 0,
+        partsCost: 0,
+        laborCost: 0,
+        isPm: false,
+      }
+      return {
+        ...state,
+        workOrders: [order, ...state.workOrders],
+        safety: state.safety.map((row) => (row.id === record.id ? { ...row, workOrderId: orderId } : row)),
+        equipment: state.equipment.map((unit) =>
+          unit.id === record.equipmentId ? { ...unit, status: 'Down', preTrip: 'Fail' } : unit,
+        ),
+      }
+    }
+    case 'saveLaborClass': {
+      const exists = state.rateBook.laborClasses.some((row) => row.id === action.row.id)
+      return {
+        ...state,
+        rateBook: {
+          ...state.rateBook,
+          laborClasses: exists
+            ? state.rateBook.laborClasses.map((row) => (row.id === action.row.id ? action.row : row))
+            : [...state.rateBook.laborClasses, action.row],
+        },
+      }
+    }
+    case 'deleteLaborClass':
+      return { ...state, rateBook: { ...state.rateBook, laborClasses: state.rateBook.laborClasses.filter((row) => row.id !== action.id) } }
+    case 'saveEmployee': {
+      const exists = state.rateBook.employees.some((row) => row.id === action.row.id)
+      return {
+        ...state,
+        rateBook: {
+          ...state.rateBook,
+          employees: exists
+            ? state.rateBook.employees.map((row) => (row.id === action.row.id ? action.row : row))
+            : [...state.rateBook.employees, action.row],
+        },
+      }
+    }
+    case 'deleteEmployee':
+      return { ...state, rateBook: { ...state.rateBook, employees: state.rateBook.employees.filter((row) => row.id !== action.id) } }
+    case 'saveEquipmentClass': {
+      const exists = state.rateBook.equipmentClasses.some((row) => row.id === action.row.id)
+      return {
+        ...state,
+        rateBook: {
+          ...state.rateBook,
+          equipmentClasses: exists
+            ? state.rateBook.equipmentClasses.map((row) => (row.id === action.row.id ? action.row : row))
+            : [...state.rateBook.equipmentClasses, action.row],
+        },
+      }
+    }
+    case 'deleteEquipmentClass':
+      return {
+        ...state,
+        rateBook: { ...state.rateBook, equipmentClasses: state.rateBook.equipmentClasses.filter((row) => row.id !== action.id) },
+      }
+    case 'saveMaterial': {
+      const exists = state.rateBook.materials.some((row) => row.id === action.row.id)
+      return {
+        ...state,
+        rateBook: {
+          ...state.rateBook,
+          materials: exists ? state.rateBook.materials.map((row) => (row.id === action.row.id ? action.row : row)) : [...state.rateBook.materials, action.row],
+        },
+      }
+    }
+    case 'deleteMaterial':
+      return { ...state, rateBook: { ...state.rateBook, materials: state.rateBook.materials.filter((row) => row.id !== action.id) } }
+    case 'saveSubcontractor': {
+      const exists = state.rateBook.subcontractors.some((row) => row.id === action.row.id)
+      return {
+        ...state,
+        rateBook: {
+          ...state.rateBook,
+          subcontractors: exists
+            ? state.rateBook.subcontractors.map((row) => (row.id === action.row.id ? action.row : row))
+            : [...state.rateBook.subcontractors, action.row],
+        },
+      }
+    }
+    case 'deleteSubcontractor':
+      return {
+        ...state,
+        rateBook: { ...state.rateBook, subcontractors: state.rateBook.subcontractors.filter((row) => row.id !== action.id) },
+      }
     default:
       return state
   }
@@ -266,7 +719,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, loadState)
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    persistState(state)
   }, [state])
 
   const value = useMemo<StoreValue>(() => {

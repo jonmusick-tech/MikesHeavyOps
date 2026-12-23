@@ -1,61 +1,91 @@
 import { useMemo, useState } from 'react'
-import { FOREMEN } from '../data/seed'
-import { todayIso, uid, parseNum } from '../lib/format'
+import { equipmentHourlyRate } from '../lib/calc'
+import { exportTimecardsCsv } from '../lib/export'
+import { parseNum, todayIso, uid } from '../lib/format'
 import { useStore } from '../store/context'
-import { Button, Field, Panel, ScrollTable, Select, TextInput } from '../components/ui'
-import type { TimeCardLine } from '../types'
+import { Button, EmptyState, Field, Panel, ScrollTable, Select, TextInput } from '../components/ui'
+import type { DispatchShift, TimeCard as TimeCardModel, TimeCardLine } from '../types'
+
+function blankLine(costCodeId: string, employeeId: string, laborClassId: string, laborRate: number, burdenPct: number): TimeCardLine {
+  return {
+    id: uid('tl'),
+    costCodeId,
+    employeeId,
+    laborClassId,
+    regularHrs: 0,
+    otHrs: 0,
+    dtHrs: 0,
+    equipmentId: '',
+    equipHrs: 0,
+    qtyInstalled: 0,
+    laborRate,
+    burdenPct,
+    equipRate: 0,
+  }
+}
 
 export function TimeCard() {
   const { state, dispatch, job } = useStore()
+  const employees = state.rateBook.employees.filter((row) => row.active)
+  const foremen = employees.filter((row) => row.role === 'Foreman')
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [date, setDate] = useState(todayIso())
-  const [foreman, setForeman] = useState(FOREMEN[0])
-  const [weather, setWeather] = useState('Clear, 64F')
+  const [foreman, setForeman] = useState(foremen[0]?.name ?? employees[0]?.name ?? '')
+  const [weather, setWeather] = useState('Clear')
+  const [shift, setShift] = useState<DispatchShift>('Day')
   const [diary, setDiary] = useState('')
-  const [crewSize, setCrewSize] = useState(8)
   const [lines, setLines] = useState<TimeCardLine[]>([])
   const [message, setMessage] = useState('')
 
-  const jobCards = useMemo(
-    () => state.timecards.filter((card) => card.jobId === job?.id).slice().reverse(),
-    [state.timecards, job?.id],
-  )
+  const jobCards = useMemo(() => state.timecards.filter((card) => card.jobId === job?.id).slice().reverse(), [state.timecards, job?.id])
 
-  if (!job) return <div className="panel p-4">Select or create a HeavyJob project first.</div>
+  if (!job) return <EmptyState title="No job selected" detail="Create or convert a HeavyJob project before posting time cards." />
 
-  const ensureLines = () => {
-    if (lines.length) return lines
-    return job.costCodes.slice(0, 2).map((code) => ({
-      costCodeId: code.id,
-      regularHrs: 0,
-      otHrs: 0,
-      dtHrs: 0,
-      equipHrs: 0,
-      qtyInstalled: 0,
-    }))
+  const defaultEmployee = employees[0]
+  const defaultClass = state.rateBook.laborClasses.find((row) => row.id === defaultEmployee?.laborClassId) ?? state.rateBook.laborClasses[0]
+
+  const startNew = () => {
+    setEditingId(null)
+    setDate(todayIso())
+    setDiary('')
+    setLines(job.costCodes[0] ? [blankLine(job.costCodes[0].id, defaultEmployee?.id ?? '', defaultClass?.id ?? '', defaultClass?.baseRate ?? 0, defaultClass?.burdenPct ?? 0)] : [])
+    setMessage('')
   }
 
-  const working = lines.length ? lines : ensureLines()
-
-  const updateLine = (costCodeId: string, patch: Partial<TimeCardLine>) => {
-    setLines(working.map((line) => (line.costCodeId === costCodeId ? { ...line, ...patch } : line)))
+  const loadCard = (card: TimeCardModel) => {
+    setEditingId(card.id)
+    setDate(card.date)
+    setForeman(card.foreman)
+    setWeather(card.weather)
+    setShift(card.shift)
+    setDiary(card.diary)
+    setLines(card.lines)
+    setMessage('')
   }
 
-  const downloadCsv = () => {
-    const header = 'Date,Foreman,Job,Cost Code,Reg Hrs,OT Hrs,DT Hrs,Equip Hrs,Qty'
-    const rows = state.timecards.flatMap((card) =>
-      card.lines.map((line) => {
-        const code = state.jobs.find((row) => row.id === card.jobId)?.costCodes.find((c) => c.id === line.costCodeId)
-        const jobName = state.jobs.find((row) => row.id === card.jobId)?.number ?? card.jobId
-        return [card.date, card.foreman, jobName, code?.code ?? line.costCodeId, line.regularHrs, line.otHrs, line.dtHrs, line.equipHrs, line.qtyInstalled].join(',')
-      }),
-    )
-    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'heavyjob-payroll-export.csv'
-    a.click()
-    URL.revokeObjectURL(url)
+  const updateLine = (id: string, patch: Partial<TimeCardLine>) => {
+    setLines((prev) => prev.map((line) => (line.id === id ? { ...line, ...patch } : line)))
+  }
+
+  const save = () => {
+    if (!lines.length) return
+    const card: TimeCardModel = {
+      id: editingId ?? uid('tc'),
+      jobId: job.id,
+      date,
+      foreman,
+      weather,
+      shift,
+      diary,
+      crewSize: new Set(lines.map((line) => line.employeeId).filter(Boolean)).size || lines.length,
+      laborRate: defaultClass?.baseRate ?? 32.5,
+      burdenPct: defaultClass?.burdenPct ?? 36,
+      equipRate: 0,
+      lines,
+    }
+    dispatch({ type: 'saveTimecard', card })
+    setMessage(editingId ? 'Time card updated. Job costing recalculated.' : 'Time card posted. Job costing, production, and dashboard updated.')
+    setEditingId(card.id)
   }
 
   return (
@@ -67,26 +97,41 @@ export function TimeCard() {
             {job.number} · {job.name}
           </p>
         </div>
-        <Button onClick={downloadCsv}>Download Payroll CSV</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => exportTimecardsCsv(state)}>Export Payroll CSV</Button>
+          <Button tone="amber" onClick={startNew}>
+            New Time Card
+          </Button>
+        </div>
       </div>
 
-      <Panel title="Daily Entry">
+      <Panel title={editingId ? 'Edit Time Card' : 'Daily Entry'}>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Job">
+            <Select value={job.id} onChange={(e) => dispatch({ type: 'selectJob', id: e.target.value })}>
+              {state.jobs.map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.number} · {row.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field label="Date">
             <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
           <Field label="Foreman">
             <Select value={foreman} onChange={(e) => setForeman(e.target.value)}>
-              {FOREMEN.map((name) => (
-                <option key={name}>{name}</option>
+              {(foremen.length ? foremen : employees).map((row) => (
+                <option key={row.id}>{row.name}</option>
               ))}
+              {!employees.length ? <option value={foreman}>{foreman || 'Foreman'}</option> : null}
             </Select>
           </Field>
-          <Field label="Job">
-            <TextInput value={`${job.number} ${job.name}`} readOnly />
-          </Field>
-          <Field label="Crew Size">
-            <TextInput className="tabular" value={crewSize} onChange={(e) => setCrewSize(parseNum(e.target.value))} />
+          <Field label="Shift">
+            <Select value={shift} onChange={(e) => setShift(e.target.value as DispatchShift)}>
+              <option>Day</option>
+              <option>Night</option>
+            </Select>
           </Field>
           <Field label="Weather">
             <TextInput value={weather} onChange={(e) => setWeather(e.target.value)} />
@@ -99,107 +144,140 @@ export function TimeCard() {
         </div>
 
         <div className="mt-3">
-          <div className="mb-2 flex flex-wrap gap-2">
-            {job.costCodes.map((code) => {
-              const on = working.some((line) => line.costCodeId === code.id)
-              return (
-                <button
-                  key={code.id}
-                  type="button"
-                  className={`rounded border px-2 py-1 text-[11px] ${on ? 'border-[#0b1c2c] bg-[#0b1c2c] text-white' : 'border-[#d7d0c3] bg-white'}`}
-                  onClick={() => {
-                    if (on) setLines(working.filter((line) => line.costCodeId !== code.id))
-                    else
-                      setLines([
-                        ...working,
-                        { costCodeId: code.id, regularHrs: 0, otHrs: 0, dtHrs: 0, equipHrs: 0, qtyInstalled: 0 },
-                      ])
-                  }}
-                >
-                  {code.code} {code.description}
-                </button>
-              )
-            })}
+          <div className="mb-2 flex justify-end">
+            <Button
+              onClick={() =>
+                setLines([
+                  ...lines,
+                  blankLine(job.costCodes[0]?.id ?? '', defaultEmployee?.id ?? '', defaultClass?.id ?? '', defaultClass?.baseRate ?? 0, defaultClass?.burdenPct ?? 0),
+                ])
+              }
+            >
+              Add Crew Line
+            </Button>
           </div>
           <ScrollTable>
-            <table className="data min-w-[760px]">
+            <table className="data min-w-[1100px]">
               <thead>
                 <tr>
                   <th>Cost Code</th>
-                  <th>Reg Hrs</th>
-                  <th>OT Hrs</th>
-                  <th>DT Hrs</th>
+                  <th>Employee</th>
+                  <th>Reg</th>
+                  <th>OT</th>
+                  <th>DT</th>
+                  <th>Equipment</th>
                   <th>Equip Hrs</th>
-                  <th>Qty Installed</th>
+                  <th>Qty</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
-                {working.map((line) => {
-                  const code = job.costCodes.find((row) => row.id === line.costCodeId)
-                  return (
-                    <tr key={line.costCodeId}>
-                      <td>
-                        {code?.code} {code?.description}
+                {lines.map((line) => (
+                  <tr key={line.id}>
+                    <td>
+                      <Select value={line.costCodeId} onChange={(e) => updateLine(line.id, { costCodeId: e.target.value })}>
+                        {job.costCodes.map((code) => (
+                          <option key={code.id} value={code.id}>
+                            {code.code} {code.description}
+                          </option>
+                        ))}
+                      </Select>
+                    </td>
+                    <td>
+                      <Select
+                        value={line.employeeId}
+                        onChange={(e) => {
+                          const employee = employees.find((row) => row.id === e.target.value)
+                          const labor = state.rateBook.laborClasses.find((row) => row.id === employee?.laborClassId)
+                          updateLine(line.id, {
+                            employeeId: e.target.value,
+                            laborClassId: labor?.id ?? '',
+                            laborRate: labor?.baseRate ?? line.laborRate,
+                            burdenPct: labor?.burdenPct ?? line.burdenPct,
+                          })
+                        }}
+                      >
+                        <option value="">Crew / class</option>
+                        {employees.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </td>
+                    {(['regularHrs', 'otHrs', 'dtHrs'] as const).map((key) => (
+                      <td key={key}>
+                        <TextInput className="tabular w-16" value={line[key]} onChange={(e) => updateLine(line.id, { [key]: parseNum(e.target.value) })} />
                       </td>
-                      {(['regularHrs', 'otHrs', 'dtHrs', 'equipHrs', 'qtyInstalled'] as const).map((key) => (
-                        <td key={key}>
-                          <TextInput
-                            className="tabular w-20"
-                            value={line[key]}
-                            onChange={(e) => updateLine(line.costCodeId, { [key]: parseNum(e.target.value) })}
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                  )
-                })}
+                    ))}
+                    <td>
+                      <Select
+                        value={line.equipmentId}
+                        onChange={(e) => {
+                          const unit = state.equipment.find((row) => row.id === e.target.value)
+                          updateLine(line.id, { equipmentId: e.target.value, equipRate: unit ? equipmentHourlyRate(unit) : 0 })
+                        }}
+                      >
+                        <option value="">None</option>
+                        {state.equipment
+                          .filter((unit) => unit.status !== 'Retired')
+                          .map((unit) => (
+                            <option key={unit.id} value={unit.id}>
+                              {unit.code} · {unit.name}
+                            </option>
+                          ))}
+                      </Select>
+                    </td>
+                    <td>
+                      <TextInput className="tabular w-16" value={line.equipHrs} onChange={(e) => updateLine(line.id, { equipHrs: parseNum(e.target.value) })} />
+                    </td>
+                    <td>
+                      <TextInput className="tabular w-20" value={line.qtyInstalled} onChange={(e) => updateLine(line.id, { qtyInstalled: parseNum(e.target.value) })} />
+                    </td>
+                    <td>
+                      <button type="button" className="text-[#b42318]" onClick={() => setLines(lines.filter((row) => row.id !== line.id))}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </ScrollTable>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button
-            tone="amber"
-            onClick={() => {
-              dispatch({
-                type: 'submitTimecard',
-                card: {
-                  id: uid('tc'),
-                  jobId: job.id,
-                  date,
-                  foreman,
-                  weather,
-                  diary: diary || 'Daily production posted from HeavyJob timecard.',
-                  crewSize,
-                  laborRate: 32.5,
-                  burdenPct: 36,
-                  equipRate: 118,
-                  lines: working,
-                },
-              })
-              setMessage('Timecard posted. Job costing, production history, and payroll export are updated.')
-              setDiary('')
-              setLines([])
-            }}
-          >
-            Submit Timecard
+          <Button tone="amber" onClick={save}>
+            {editingId ? 'Save Time Card' : 'Submit Time Card'}
           </Button>
+          {editingId ? (
+            <Button
+              onClick={() => {
+                if (confirm('Delete this time card?')) {
+                  dispatch({ type: 'deleteTimecard', id: editingId })
+                  startNew()
+                }
+              }}
+            >
+              Delete Time Card
+            </Button>
+          ) : null}
           {message ? <span className="text-sm text-[#1f7a4d]">{message}</span> : null}
         </div>
       </Panel>
 
-      <Panel title="Payroll Export Preview">
+      <Panel title="Posted Time Cards">
         <ScrollTable>
           <table className="data min-w-[860px]">
             <thead>
               <tr>
                 <th>Date</th>
                 <th>Foreman</th>
+                <th>Shift</th>
                 <th>Diary</th>
-                <th>Codes</th>
                 <th>Hours</th>
                 <th>Qty</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -207,12 +285,24 @@ export function TimeCard() {
                 <tr key={card.id}>
                   <td>{card.date}</td>
                   <td>{card.foreman}</td>
+                  <td>{card.shift}</td>
                   <td>{card.diary}</td>
-                  <td>{card.lines.map((line) => job.costCodes.find((c) => c.id === line.costCodeId)?.code).join(', ')}</td>
-                  <td className="tabular">
-                    {card.lines.reduce((sum, line) => sum + line.regularHrs + line.otHrs + line.dtHrs, 0).toFixed(1)}
-                  </td>
+                  <td className="tabular">{card.lines.reduce((sum, line) => sum + line.regularHrs + line.otHrs + line.dtHrs, 0).toFixed(1)}</td>
                   <td className="tabular">{card.lines.reduce((sum, line) => sum + line.qtyInstalled, 0).toFixed(1)}</td>
+                  <td className="space-x-2">
+                    <button type="button" className="text-[#0b1c2c] underline" onClick={() => loadCard(card)}>
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="text-[#b42318]"
+                      onClick={() => {
+                        if (confirm('Delete this time card?')) dispatch({ type: 'deleteTimecard', id: card.id })
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

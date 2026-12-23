@@ -1,17 +1,21 @@
 import type {
   Activity,
+  AppState,
   BidItem,
   BidItemTotals,
   CostBreakdown,
   CostCode,
   CostCodeActuals,
   CostFlag,
+  Equipment,
   Estimate,
   EstimateTotals,
   Job,
   ProdMode,
   Resource,
   TimeCard,
+  TimeCardLine,
+  TmTicket,
 } from '../types'
 
 export function emptyBreakdown(): CostBreakdown {
@@ -90,15 +94,13 @@ export function markupFactor(estimate: Estimate): number {
 
 export function bidItemTotals(estimate: Estimate, item: BidItem): BidItemTotals {
   const cost = bidItemBreakdown(item)
-  const share =
-    estimate.bidItems.reduce((sum, row) => sum + bidItemBreakdown(row).direct, 0) || 1
+  const share = estimate.bidItems.reduce((sum, row) => sum + bidItemBreakdown(row).direct, 0) || 1
   const indirectShare = estimate.indirects * (cost.direct / share)
-  const marked = (cost.direct + indirectShare) * markupFactor(estimate)
+  const material = cost.permMat + cost.constMat
+  const taxShare = material * ((estimate.taxPct ?? 0) / 100)
+  const marked = (cost.direct + indirectShare) * markupFactor(estimate) + taxShare
   const balancedUnit = item.quantity > 0 ? marked / item.quantity : 0
-  const unitBid =
-    !estimate.balanced && item.unbalancedUnitPrice != null
-      ? item.unbalancedUnitPrice
-      : balancedUnit
+  const unitBid = !estimate.balanced && item.unbalancedUnitPrice != null ? item.unbalancedUnitPrice : balancedUnit
   const bidPrice = unitBid * item.quantity
   return {
     ...cost,
@@ -130,34 +132,26 @@ export function estimateTotals(estimate: Estimate): EstimateTotals {
   const bond = base * (estimate.bondPct / 100)
   const overhead = base * (estimate.overheadPct / 100)
   const profit = base * (estimate.profitPct / 100)
+  const tax = (cost.permMat + cost.constMat) * ((estimate.taxPct ?? 0) / 100)
   return {
     ...cost,
     indirects: estimate.indirects,
     bond,
     overhead,
+    tax,
     profit,
-    markup: bond + overhead + profit,
+    markup: bond + overhead + profit + tax,
     bidTotal,
   }
 }
 
-export function crewHoursFromProd(
-  quantity: number,
-  mode: ProdMode,
-  rate: number,
-  shiftHrs: number,
-): number {
+export function crewHoursFromProd(quantity: number, mode: ProdMode, rate: number, shiftHrs: number): number {
   if (rate <= 0 || quantity <= 0) return 0
   if (mode === 'UH') return quantity / rate
   return (quantity / rate) * shiftHrs
 }
 
-export function prodRateFromHours(
-  quantity: number,
-  mode: ProdMode,
-  hours: number,
-  shiftHrs: number,
-): number {
+export function prodRateFromHours(quantity: number, mode: ProdMode, hours: number, shiftHrs: number): number {
   if (hours <= 0 || quantity <= 0) return 0
   if (mode === 'UH') return quantity / hours
   const shifts = hours / Math.max(shiftHrs, 0.01)
@@ -168,27 +162,39 @@ export function scaleCrewResources(activity: Activity, nextHours: number): Resou
   const prev = activity.crewHours
   if (prev <= 0) return activity.resources
   const factor = nextHours / prev
-  return activity.resources.map((resource) =>
-    resource.crewTied ? { ...resource, qty: resource.qty * factor } : resource,
-  )
+  return activity.resources.map((resource) => (resource.crewTied ? { ...resource, qty: resource.qty * factor } : resource))
 }
 
-export function jobActuals(job: Job, timecards: TimeCard[]): Map<string, CostCodeActuals> {
+export function lineLaborCost(line: TimeCardLine, card: TimeCard): number {
+  const rate = line.laborRate || card.laborRate
+  const burden = (line.burdenPct || card.burdenPct) / 100
+  return (line.regularHrs * rate + line.otHrs * rate * 1.5 + line.dtHrs * rate * 2) * (1 + burden)
+}
+
+export function lineEquipCost(line: TimeCardLine, card: TimeCard): number {
+  const rate = line.equipRate || card.equipRate
+  return line.equipHrs * rate
+}
+
+export function tmTicketTotal(ticket: TmTicket): number {
+  const labor = ticket.labor.reduce((sum, row) => sum + row.hours * row.rate, 0)
+  const equipment = ticket.equipment.reduce((sum, row) => sum + row.hours * row.rate, 0)
+  const materials = ticket.materials.reduce((sum, row) => sum + row.qty * row.unitCost, 0)
+  return labor + equipment + materials
+}
+
+export function jobActuals(job: Job, state: Pick<AppState, 'timecards' | 'tmTickets'>): Map<string, CostCodeActuals> {
   const map = new Map<string, CostCodeActuals>()
   for (const code of job.costCodes) {
     map.set(code.id, blankActuals(code))
   }
-  for (const card of timecards.filter((row) => row.jobId === job.id)) {
+  for (const card of state.timecards.filter((row) => row.jobId === job.id)) {
     for (const line of card.lines) {
       const current = map.get(line.costCodeId)
       if (!current) continue
       const laborHrs = line.regularHrs + line.otHrs + line.dtHrs
-      const laborCost =
-        (line.regularHrs * card.laborRate +
-          line.otHrs * card.laborRate * 1.5 +
-          line.dtHrs * card.laborRate * 2) *
-        (1 + card.burdenPct / 100)
-      const equipCost = line.equipHrs * card.equipRate
+      const laborCost = lineLaborCost(line, card)
+      const equipCost = lineEquipCost(line, card)
       current.qtyInstalled += line.qtyInstalled
       current.laborHrs += laborHrs
       current.laborCost += laborCost
@@ -196,6 +202,11 @@ export function jobActuals(job: Job, timecards: TimeCard[]): Map<string, CostCod
       current.equipCost += equipCost
       current.actualCost += laborCost + equipCost
     }
+  }
+  for (const ticket of state.tmTickets.filter((row) => row.jobId === job.id && row.status === 'Approved')) {
+    const current = map.get(ticket.costCodeId)
+    if (!current) continue
+    current.actualCost += tmTicketTotal(ticket)
   }
   for (const code of job.costCodes) {
     const row = map.get(code.id)
@@ -218,6 +229,8 @@ function blankActuals(code: CostCode): CostCodeActuals {
     projectedCost: code.budgetCost,
     costVariance: 0,
     actualProdRate: 0,
+    budgetUnitCost: code.budgetQty > 0 ? code.budgetCost / code.budgetQty : 0,
+    actualUnitCost: 0,
     flag: 'green',
   }
 }
@@ -225,15 +238,14 @@ function blankActuals(code: CostCode): CostCodeActuals {
 function finalizeActuals(code: CostCode, row: CostCodeActuals): void {
   row.pctComplete = code.budgetQty > 0 ? Math.min(row.qtyInstalled / code.budgetQty, 1.5) : 0
   const installedShare = Math.min(row.pctComplete, 1.25)
-  const installedMaterials =
-    installedShare *
-    (code.permMatBudget + code.constMatBudget + code.subBudget + code.truckBudget)
+  const installedMaterials = installedShare * (code.permMatBudget + code.constMatBudget + code.subBudget + code.truckBudget)
   row.actualCost += installedMaterials
   row.earnedValue = Math.min(row.pctComplete, 1) * code.budgetCost
-  row.projectedCost =
-    row.pctComplete > 0.02 ? row.actualCost / Math.min(row.pctComplete, 1) : code.budgetCost
+  row.projectedCost = row.pctComplete > 0.02 ? row.actualCost / Math.min(row.pctComplete, 1) : code.budgetCost
   row.costVariance = row.earnedValue - row.actualCost
   row.actualProdRate = row.laborHrs > 0 ? row.qtyInstalled / row.laborHrs : 0
+  row.budgetUnitCost = code.budgetQty > 0 ? code.budgetCost / code.budgetQty : 0
+  row.actualUnitCost = row.qtyInstalled > 0 ? row.actualCost / row.qtyInstalled : 0
   row.flag = flagFor(code, row)
 }
 
@@ -247,8 +259,8 @@ function flagFor(code: CostCode, row: CostCodeActuals): CostFlag {
   return 'green'
 }
 
-export function jobRollup(job: Job, timecards: TimeCard[]) {
-  const actuals = jobActuals(job, timecards)
+export function jobRollup(job: Job, state: Pick<AppState, 'timecards' | 'tmTickets'>) {
+  const actuals = jobActuals(job, state)
   let budget = 0
   let actual = 0
   let earned = 0
@@ -271,6 +283,7 @@ export function jobRollup(job: Job, timecards: TimeCard[]) {
     earned,
     projected,
     variance: earned - actual,
+    profitVariance: job.contractValue - projected,
     pctComplete: budget > 0 ? earned / budget : 0,
     qtyBudget,
     qtyDone,
@@ -287,7 +300,7 @@ export function costCodeFromBidItem(item: BidItem, estimate: Estimate): CostCode
     description: item.description,
     unit: item.unit,
     budgetQty: item.quantity,
-    budgetCost: totals.direct,
+    budgetCost: Math.round(totals.direct * 100) / 100,
     budgetManhours: totals.manhours,
     estProdRate: activity?.prodRate ?? 0,
     estCrew: activity?.crewCode ?? '',
@@ -300,4 +313,18 @@ export function costCodeFromBidItem(item: BidItem, estimate: Estimate): CostCode
     subBudget: totals.subcontract,
     truckBudget: totals.trucking,
   }
+}
+
+export function equipmentHourlyRate(unit: Equipment): number {
+  return unit.hourlyRate || unit.ownershipRate + unit.operatingRate
+}
+
+export function pmDue(unit: Equipment): boolean {
+  return unit.status !== 'Retired' && unit.hourMeter - unit.lastPmHours >= unit.pmInterval
+}
+
+export function effectiveEquipmentStatus(unit: Equipment): Equipment['status'] {
+  if (unit.status === 'Retired' || unit.status === 'Down') return unit.status
+  if (pmDue(unit)) return 'PM Due'
+  return 'Active'
 }

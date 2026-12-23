@@ -5,7 +5,7 @@ import type { StoreAction } from './actions'
 export interface StoreValue {
   state: AppState
   dispatch: Dispatch<StoreAction>
-  estimate: Estimate
+  estimate: Estimate | undefined
   job: Job | undefined
 }
 
