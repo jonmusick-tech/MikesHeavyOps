@@ -1,3 +1,5 @@
+import type { Capability, Certification, JobSite, Lang, OpsState } from './typesOps'
+
 export type ResourceKind =
   | 'Labor'
   | 'Equipment'
@@ -37,12 +39,29 @@ export type RouteId =
   | 'data-tools'
   | 'copilot'
   | 'admin'
+  | 'my-day'
+  | 'my-week'
+  | 'huddle'
+  | 'my-month'
+  | 'portfolio'
+  | 'platform'
+  | 'voice-log'
+  | 'takt'
+  | 'cut-stock'
+  | 'weather'
+  | 'crew-load'
+  | 'telemetry'
+  | 'risk'
+  | 'quality'
+  | 'briefings'
+  | 'harness'
+  | 'economics'
 
-export type UserRole = 'Owner / Admin' | 'Chief Estimator' | 'Superintendent' | 'Fleet Manager' | 'Safety Officer'
+export type UserRole = 'Day Worker' | 'Site Boss' | 'Superintendent' | 'Project Manager' | 'Admin'
 
 export type ModuleStatus = 'active' | 'planned'
 
-export type ModuleSectionId = 'operations' | 'fleet' | 'intelligence' | 'admin'
+export type ModuleSectionId = 'perspectives' | 'profit' | 'operations' | 'fleet' | 'intelligence' | 'admin'
 
 export type AiProviderKind = 'local-rules' | 'cloud-llm' | 'byo-api'
 
@@ -222,6 +241,8 @@ export interface ChangeOrder {
   status: PcoStatus
   tm: boolean
   notes: string
+  /** Voice record that backs this change. */
+  voiceId?: string
 }
 
 export interface Job {
@@ -235,6 +256,7 @@ export interface Job {
   status: JobStatus
   costCodes: CostCode[]
   sourceEstimateId?: string
+  site?: JobSite
 }
 
 export interface DispatchAssignment {
@@ -339,6 +361,12 @@ export interface Employee {
   laborClassId: string
   role: 'Foreman' | 'Operator' | 'Laborer' | 'Driver' | 'Superintendent' | 'Other'
   active: boolean
+  lang?: Lang
+  phone?: string
+  certs?: Certification[]
+  /** Hours worked in the trailing seven days and current run of consecutive days. */
+  weekHours?: number
+  daysStraight?: number
 }
 
 export interface EquipmentClassRate {
@@ -385,6 +413,8 @@ export interface CompanySettings {
   defaultProfitPct: number
   accent: string
   initials: string
+  lat: number
+  lon: number
 }
 
 export interface UserAccount {
@@ -402,7 +432,7 @@ export interface AiSettings {
   model: string
 }
 
-export interface AppState {
+export interface AppState extends OpsState {
   schemaVersion: number
   company: CompanySettings
   rateBook: RateBook
@@ -425,6 +455,7 @@ export interface AppState {
   selectedActivityId: string
   users: UserAccount[]
   previewRole: UserRole
+  rbac: Record<UserRole, Capability[]>
   enabledModules: Record<string, boolean>
   ai: AiSettings
 }
@@ -476,13 +507,7 @@ export interface CostCodeActuals {
   flag: CostFlag
 }
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
-export const USER_ROLES: UserRole[] = [
-  'Owner / Admin',
-  'Chief Estimator',
-  'Superintendent',
-  'Fleet Manager',
-  'Safety Officer',
-]
+export const USER_ROLES: UserRole[] = ['Day Worker', 'Site Boss', 'Superintendent', 'Project Manager', 'Admin']
 export const UNITS = ['CY', 'TON', 'LF', 'SF', 'SY', 'EA', 'LS', 'AC', 'HR', 'TN', 'GAL'] as const

@@ -1,8 +1,10 @@
 import { costCodeFromBidItem, crewHoursFromProd, estimateTotals } from '../lib/calc'
-import { addDays, startOfWeek, weekdayLabel } from '../lib/format'
+import { addDays, startOfWeek, todayIso, weekdayLabel, workdayToday } from '../lib/format'
+import { defaultRbac } from '../lib/rbac'
 import { blankCompany, blankUsers, defaultAiSettings, defaultCompany, defaultUsers } from './defaults'
 import { defaultEnabledModules } from '../modules/registry'
 import { createSeedRateBook } from './rateBook'
+import { emptyOps, seedVoice, sonoranOps, sonoranPeople } from './seedOps'
 import type {
   Activity,
   AppState,
@@ -23,8 +25,9 @@ import type {
   WorkOrder,
 } from '../types'
 import { SCHEMA_VERSION } from '../types'
+import type { JobSite } from '../typesOps'
 
-function res(
+export function res(
   id: string,
   code: string,
   description: string,
@@ -49,11 +52,11 @@ function res(
   }
 }
 
-function labor(id: string, code: string, description: string, hours: number, rate: number, burden: number): Resource {
+export function labor(id: string, code: string, description: string, hours: number, rate: number, burden: number): Resource {
   return res(id, code, description, 'Labor', hours, 'HR', rate, { burdenPct: burden })
 }
 
-function equip(
+export function equip(
   id: string,
   code: string,
   description: string,
@@ -67,7 +70,7 @@ function equip(
   })
 }
 
-function activity(
+export function activity(
   id: string,
   code: string,
   description: string,
@@ -100,7 +103,7 @@ function activity(
   }
 }
 
-function item(
+export function item(
   id: string,
   number: string,
   description: string,
@@ -382,7 +385,7 @@ function avraEstimate(): Estimate {
   }
 }
 
-function jobFromEstimate(estimate: Estimate, jobId: string, jobNumber: string, startDate: string, status: Job['status']): Job {
+export function jobFromEstimate(estimate: Estimate, jobId: string, jobNumber: string, startDate: string, status: Job['status']): Job {
   const totals = estimateTotals(estimate)
   return {
     id: jobId,
@@ -398,7 +401,7 @@ function jobFromEstimate(estimate: Estimate, jobId: string, jobNumber: string, s
   }
 }
 
-function line(
+export function line(
   id: string,
   costCodeId: string,
   employeeId: string,
@@ -553,6 +556,7 @@ function equipmentFleet(): Equipment[] {
     unit('eq-pv', 'PV-01', 'Asphalt Paver', 'Paver', 2944, 2860, 'job-i10', 'Pass', 95, 70, 'Active', 200),
     unit('eq-rl', 'RL-02', 'Smooth Drum Roller', 'Roller', 4550, 4480, null, 'Pass', 32, 24),
     unit('eq-140', 'MG-140', 'CAT 140 Motor Grader', 'Grader', 8011, 7760, null, 'Fail', 68, 44, 'Down'),
+    unit('eq-mini', 'MX-305', 'CAT 305 Mini Excavator', 'Mini Excavator', 1986, 1810, 'job-marana', 'Pass', 38, 30),
     unit('eq-cr', 'CR-90', 'Hydraulic Crane 90T', 'Crane', 2660, 2580, 'job-marana', 'Pass', 110, 72, 'Active', 200),
   ]
 }
@@ -774,8 +778,9 @@ export function createSeedState(): AppState {
   const jobI10 = jobFromEstimate(i10, 'job-i10', 'JOB-0418', '2026-10-06', 'Active')
   const jobMarana = jobFromEstimate(marana, 'job-marana', 'JOB-0312', '2026-11-03', 'Active')
 
-  return {
+  const state: AppState = withSonoranOps({
     schemaVersion: SCHEMA_VERSION,
+    ...emptyOps(workdayToday()),
     company: defaultCompany(),
     rateBook: createSeedRateBook(),
     estimates: [i10, marana, avra],
@@ -800,15 +805,56 @@ export function createSeedState(): AppState {
     selectedBidItemId: 'bi-300',
     selectedActivityId: 'ac-300a',
     users: defaultUsers(),
-    previewRole: 'Owner / Admin',
+    previewRole: 'Project Manager',
+    rbac: defaultRbac(),
     enabledModules: defaultEnabledModules(),
     ai: defaultAiSettings(),
+  })
+  return state
+}
+
+const SONORAN_SITES: Record<string, JobSite> = {
+  'job-i10': {
+    address: 'I-10 Frontage Rd at Tangerine Rd, Marana, AZ 85658',
+    gate: 'Gate 2, west side. Flagger waves you in',
+    gateEs: 'Puerta 2, lado oeste. El banderero te da el paso',
+    parking: 'Gravel lot behind the ABC stockpile',
+    parkingEs: 'Lote de grava atrás del material de base',
+    superName: 'Rita Campos', superPhone: '520-555-0100', lat: 32.4245, lon: -111.1552, endDate: '2027-09-30', ldPerDay: 4200, overheadPerDay: 2650,
+  },
+  'job-marana': {
+    address: 'W Grier Rd at N Sanders Rd, Marana, AZ 85653',
+    gate: 'Gate 1 off Sanders. Code 4417',
+    gateEs: 'Puerta 1 por Sanders. Código 4417',
+    parking: 'East shoulder, nose out, hard hats on',
+    parkingEs: 'Acotamiento este, de reversa, con casco puesto',
+    superName: 'Rita Campos', superPhone: '520-555-0100', lat: 32.4367, lon: -111.2257, endDate: '2027-05-28', ldPerDay: 1850, overheadPerDay: 1420,
+  },
+}
+
+/** Adds the v2 crews, tasks, gates, and evidence to a Sonoran workspace. Also upgrades one saved by v1. */
+export function withSonoranOps(state: AppState): AppState {
+  const anchor = workdayToday()
+  const people = sonoranPeople(anchor)
+  const known = new Set(state.rateBook.employees.map((row) => row.id))
+  const fleet = new Set(state.equipment.map((row) => row.id))
+  const next: AppState = {
+    ...state,
+    ...sonoranOps(anchor),
+    rateBook: {
+      ...state.rateBook,
+      employees: [...state.rateBook.employees.map((row) => ({ ...people.patch[row.id], ...row })), ...people.add.filter((row) => !known.has(row.id))],
+    },
+    equipment: [...state.equipment, ...equipmentFleet().filter((row) => row.id === 'eq-mini' && !fleet.has(row.id))],
+    jobs: state.jobs.map((job) => (SONORAN_SITES[job.id] ? { ...job, site: job.site ?? SONORAN_SITES[job.id] } : job)),
   }
+  return seedVoice(next, anchor, 'emp-marisol', 'job-marana', 'tk-lat5')
 }
 
 export function createBlankState(): AppState {
   return {
     schemaVersion: SCHEMA_VERSION,
+    ...emptyOps(workdayToday()),
     company: blankCompany(),
     rateBook: {
       laborClasses: [],
@@ -829,13 +875,14 @@ export function createBlankState(): AppState {
     fuelEntries: [],
     workOrders: [],
     safety: [],
-    incidentFreeSince: new Date().toISOString().slice(0, 10),
+    incidentFreeSince: todayIso(),
     activeEstimateId: '',
     activeJobId: '',
     selectedBidItemId: '',
     selectedActivityId: '',
     users: blankUsers(),
-    previewRole: 'Owner / Admin',
+    previewRole: 'Admin',
+    rbac: defaultRbac(),
     enabledModules: defaultEnabledModules(),
     ai: defaultAiSettings(),
   }
@@ -853,15 +900,3 @@ export const CREWS = [
   { code: 'STR-01', name: 'Structures crew' },
 ]
 
-export const FOREMEN = ['Luis Herrera', 'Marisol Vega', 'Hank Draper']
-export const DISPATCH_CREWS = [
-  { id: 'crew-exc', name: 'EXC-01 Earthwork' },
-  { id: 'crew-pipe', name: 'PIPE-02 Pipe' },
-  { id: 'crew-pave', name: 'PAVE-01 Paving' },
-  { id: 'crew-abc', name: 'ABC-01 Base' },
-]
-export const DISPATCH_FOREMEN = [
-  { id: 'fm-luis', name: 'Luis Herrera' },
-  { id: 'fm-marisol', name: 'Marisol Vega' },
-  { id: 'fm-hank', name: 'Hank Draper' },
-]
