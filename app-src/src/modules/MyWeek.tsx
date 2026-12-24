@@ -38,7 +38,7 @@ export function MyWeek() {
               const second = state.tasks.find((task) => task.id === row.taskIds[1])
               return (
                 <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="flex min-w-0 flex-1 items-start gap-2">
+                  <span className="flex min-w-0 flex-1 basis-64 items-start gap-2">
                     <AlertTriangle size={16} className="mt-0.5 shrink-0 text-bad" />
                     <span>
                       <b className="tabular">{shortDate(row.date)}</b> {row.text}.

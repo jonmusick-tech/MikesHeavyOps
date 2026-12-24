@@ -144,6 +144,54 @@ export function summarize(kind: DistilledKind, v: FieldValues, state: AppState):
   }
 }
 
+const STATUS_ES: Record<string, string> = { ready: 'lista', 'in-progress': 'en proceso', paused: 'en pausa', blocked: 'detenida', delayed: 'atrasada', done: 'terminada' }
+const REASON_ES: Record<string, string> = {
+  'Caliche slower than booked': 'el caliche va más lento de lo programado',
+  'Unmarked utility conflict': 'servicio sin marcar',
+  Weather: 'clima',
+  'Waiting on material or trade': 'esperando material',
+  'Reported from the field': 'reportado en campo',
+  Sick: 'enfermo',
+  'No show': 'no vino',
+}
+
+/** Same summary in Spanish, for a worker reviewing their own note. */
+export function summarizeEs(kind: DistilledKind, v: FieldValues, state: AppState): string {
+  const task = (id: unknown) => state.tasks.find((row) => row.id === id)?.titleEs ?? 'sin tarea'
+  const person = (id: unknown) => state.rateBook.employees.find((row) => row.id === id)?.name ?? 'alguien'
+  const unit = (id: unknown) => state.equipment.find((row) => row.id === id)?.code ?? 'máquina'
+  const day = (iso: unknown) => shortDate(String(iso), 'es-MX')
+  const why = (text: unknown) => REASON_ES[String(text)] ?? String(text)
+  switch (kind) {
+    case 'task-update':
+      if (v.date) return `Mover "${task(v.taskId)}" a ${day(v.date)}, ${clock(Number(v.startHour))}`
+      if (v.status === 'delayed') return `"${task(v.taskId)}" tarda ${v.delayHrs} hrs más: ${why(v.reason)}`
+      return `"${task(v.taskId)}": ${STATUS_ES[String(v.status)] ?? v.status}`
+    case 'hours': {
+      const who = v.employeeId ? person(v.employeeId) : String(v.people ?? '').split(',').filter(Boolean).map((id) => person(id).split(' ')[0]).join(', ')
+      return `${who}: ${v.hours} hrs${Number(v.ot) > 0 ? `, ${v.ot} de tiempo extra` : ''}${v.equipmentId ? ` en ${unit(v.equipmentId)}` : ''}`
+    }
+    case 'absence':
+      return `${person(v.employeeId)} faltó: ${why(v.reason)}`
+    case 'equipment-status':
+      return `Poner ${unit(v.equipmentId)} fuera de servicio y abrir orden de taller`
+    case 'equipment-assign':
+      return `Mandar ${unit(v.equipmentId)} a "${task(v.taskId)}"${v.replaceId ? ` en lugar de ${unit(v.replaceId)}` : ''}`
+    case 'material-installed':
+      return `${v.qty} ${v.unit === 'LF' ? 'pies' : v.unit} de ${{ Trench: 'zanja', Pipe: 'tubería' }[String(v.material)] ?? String(v.material).toLowerCase()}${v.sizeIn ? `, ${v.sizeIn} pulg.` : ''}${v.sticks ? ` (${v.sticks} tramos)` : ''}`
+    case 'material-need':
+      return `${v.qty} ${{ CY: 'yardas', TON: 'toneladas', LOADS: 'viajes', EA: 'pzas' }[String(v.unit)] ?? v.unit} de ${{ 'Bedding gravel': 'grava', 'Pipe couplings': 'coples' }[String(v.item)] ?? v.item}, para ${day(v.needBy)}, ${clock(Number(v.needHour))}`
+    case 'delay':
+      return `Clima: ${v.note}`
+    case 'change-order':
+      return `Trabajo extra: ${v.people} personas por ${v.hours} hrs`
+    case 'safety':
+      return `${v.kind === 'Incident' ? 'Incidente' : 'Casi accidente'}: ${{ 'Utility strike': 'golpe a servicio enterrado', 'Close call': 'susto' }[String(v.topic)] ?? v.topic}`
+    default:
+      return summarize(kind, v, state)
+  }
+}
+
 export function pendingFlags(record: VoiceRecord, fieldId: string) {
   const settled = new Set(record.resolutions.map((row) => row.flagId))
   return record.flags.filter((flag) => flag.confirm && !settled.has(flag.id) && flag.links.some((link) => link.fieldId === fieldId))

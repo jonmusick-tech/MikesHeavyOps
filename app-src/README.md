@@ -1,41 +1,45 @@
-# HeavyOps — HCSS Construction Suite
+# HeavyOps web app
 
-Client-side HCSS-style suite for heavy civil, earthmoving, utility, and DOT contractors. Unofficial and not affiliated with Heavy Construction Systems Specialists, LLC.
-
-The app is a static Vite + React + TypeScript site. All data lives in the browser (`localStorage`). There is no sign-in wall and no backend.
-
-## Modules
-
-- **HeavyBid Estimate Entry** — estimate CRUD, bid item tree, activities, production rates, Rate Book resources, live totals
-- **Bid Summary & Markup** — overhead, bond, tax, profit, CSV export, print/PDF bid sheet, and **Convert Won Bid → Active Job**
-- **HeavyJob Job Costing** — jobs, cost codes, actual vs budget, projected cost at completion, profit variance
-- **Foreman Timecard** — create/edit/delete daily cards with crew lines; posting recalculates job cost
-- **Daily Diary / T&M** — field notes and extra-work tickets with live totals and CSV/print
-- **Production History** — estimated vs actual production from time cards
-- **Change Orders** — draft, submit, approve, edit, and delete
-- **Resource Planner** — dispatch assignments, double-booking warnings, copy previous day
-- **Fleet / Equipment360** — units, meters, fuel, work orders, PM closeout
-- **Safety** — JHA, inspections, toolbox talks, incidents; failed inspections can open work orders
-- **Rate Book** — company rates used by estimates and time cards
-- **AI Copilot** — deterministic diagnostics and Q&A over live workspace data
-- **Admin & Accounts** — users, roles, company profile, module catalog, and backups
-- **Data Tools** — JSON backup, CSV exports, blank workspace, demo reset
-
-## Run locally
+Vite, React, and TypeScript. Runs as a static site with no backend, or against the API in `../backend`.
 
 ```bash
-npm install
-npm run dev
+npm ci
+npm run dev            # http://localhost:5173
+npm test               # engine tests
+npm run lint
+npm run build          # typecheck, then dist/
+npm run verify         # headless Chrome over dist/, served at /MikesHeavyOps/
+npm run publish:pages  # build, then replace the GitHub Pages files at the repository root
 ```
 
-## Production build
+`npm run verify` needs Chrome. Set `CHROME_PATH` if it is not in a usual place. Add `-- --shots <dir>` for screenshots or `-- --video <dir>` for recordings.
 
-```bash
-npm run build
-```
+## Two modes, one build switch
 
-`vite.config.ts` sets `base: './'` so `dist/` works from a GitHub Pages project subpath as well as from the site root. `public/.nojekyll` keeps Pages from ignoring asset folders.
+| | `VITE_API_BASE_URL` empty | `VITE_API_BASE_URL` set |
+|---|---|---|
+| Sign-in | None. A role switcher | The backend |
+| Data | This browser, one storage prefix per client | Postgres, per record |
+| Speech | Web Speech API, typed notes, sample notes | Backend speech service |
+| Reading a note | Local bilingual rules | Backend model, with the same rules as a check |
+| Photos and video | IndexedDB on this device | Private object storage |
+| Fleet GPS | Simulated | Simulated until a provider is connected |
 
-## GitHub Pages
+The switch happens in `src/services/adapters/index.ts`. Screens only see the interfaces in `src/services/adapters/types.ts`.
 
-The published app is served from the repository root on `main`: [https://jonmusick-tech.github.io/MikesHeavyOps/](https://jonmusick-tech.github.io/MikesHeavyOps/). Copy a production `dist/` build to the repo root (keep `.nojekyll`) and use GitHub Pages branch deployment from `main` `/ (root)`.
+## Layout
+
+- `src/lib/` pure logic. `cascade.ts` projects the schedule, `opt/` holds the optimizers, `voice/` reads notes, `risk.ts`, `portfolio.ts`, `harness.ts`, `economics.ts`, `location.ts`, `rbac.ts`
+- `src/config/` editable settings: `harness/*.json` for each role's AI pipeline and `pricing.json` for vendor prices
+- `src/store/` state. Every write goes through `AppStore.tsx`, which checks permissions, blocks tagged-out machines, removes location when nobody is clocked in, and writes the audit log
+- `src/modules/` screens
+- `public/sw.js` offline shell. Pages load from the network first, so a new deployment is picked up right away
+
+Files the backend shares are copied from here by `../backend/scripts/sync-shared.mjs`. Run `npm run sync:shared` in `backend/` after changing one.
+
+## Things to know
+
+- Role checks in the demo shape the app. They do not protect data from someone with browser developer tools. The backend enforces the same rules.
+- Sample clients keep their dates centered on today, so the board is never stale.
+- Data from the first release (`heavyops-v2` in local storage) moves into the first client on first load. The old key is left in place.
+- Two tabs on the same client overwrite each other in demo mode.

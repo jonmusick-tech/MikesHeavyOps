@@ -238,7 +238,7 @@ export function Layout({ route, onRoute, children }: { route: RouteId; onRoute: 
 
       <div className="no-print fixed inset-x-0 bottom-0 z-30 flex items-stretch justify-around border-t border-navy-3 bg-navy pb-[env(safe-area-inset-bottom)] text-white sm:hidden" aria-label="Quick actions">
         {thumbs.slice(0, 1).map((id) => (
-          <ThumbLink key={id} route={id} active={route === id} accent={accent} onRoute={onRoute} />
+          <ThumbLink key={id} route={id} active={route === id} accent={accent} spanish={spanish} onRoute={onRoute} />
         ))}
         <button type="button" onClick={() => openFlag()} className="flex min-w-[64px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold text-[#ffb4a9]" aria-label="Flag a problem">
           <Flag size={20} />
@@ -251,11 +251,11 @@ export function Layout({ route, onRoute, children }: { route: RouteId; onRoute: 
           {spanish ? 'Hablar' : 'Speak'}
         </button>
         {thumbs.slice(1, 2).map((id) => (
-          <ThumbLink key={id} route={id} active={route === id} accent={accent} onRoute={onRoute} />
+          <ThumbLink key={id} route={id} active={route === id} accent={accent} spanish={spanish} onRoute={onRoute} />
         ))}
         <button type="button" onClick={() => setOpen(true)} className="flex min-w-[64px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold text-[#d7e2ec]">
           <Menu size={20} />
-          Menu
+          {spanish ? 'Menú' : 'Menu'}
         </button>
       </div>
 
@@ -290,14 +290,17 @@ export function Layout({ route, onRoute, children }: { route: RouteId; onRoute: 
   )
 }
 
-function ThumbLink({ route, active, accent, onRoute }: { route: RouteId; active: boolean; accent: string; onRoute: (route: RouteId) => void }) {
+const THUMB_LABEL: Partial<Record<RouteId, string>> = { portfolio: 'Portfolio', platform: 'Platform', huddle: 'Huddle', risk: 'Risk', quality: 'Quality', economics: 'Costs' }
+const THUMB_ES: Partial<Record<RouteId, string>> = { 'my-day': 'Mi día', quality: 'Calidad' }
+
+function ThumbLink({ route, active, accent, spanish, onRoute }: { route: RouteId; active: boolean; accent: string; spanish: boolean; onRoute: (route: RouteId) => void }) {
   const info = routeInfo(route)
   if (!info) return null
   const Icon = info.icon
   return (
     <button type="button" onClick={() => onRoute(route)} aria-current={active ? 'page' : undefined} className="flex min-w-[64px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold" style={{ color: active ? accent : '#d7e2ec' }}>
       <Icon size={20} />
-      {info.label.replace('Portfolio & Margin', 'Portfolio').replace('Machine Fit & Takt', 'Machine fit').replace('Platform & Tenants', 'Platform').replace('Voice Evidence Log', 'Voice log').replace('Daily Huddle', 'Huddle').replace('Risk Radar', 'Risk').replace('Quality Flags', 'Quality').replace('Unit Economics', 'Costs')}
+      {(spanish ? THUMB_ES[route] : undefined) ?? THUMB_LABEL[route] ?? info.label}
     </button>
   )
 }

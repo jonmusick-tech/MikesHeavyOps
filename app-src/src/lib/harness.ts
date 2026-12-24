@@ -182,6 +182,7 @@ function pmLines(state: AppState, config: HarnessConfig, ctx: BriefingContext): 
 function adminLines(state: AppState, config: HarnessConfig): Record<string, Draft[]> {
   const spend = spendStatus(state.usage, { ...state.spendCaps, softAlertPct: config.thresholds.softAlertPct, hardAlertPct: config.thresholds.hardAlertPct })
   const stale = state.voiceLog.filter((row) => openFields(row).length && Date.now() - Date.parse(row.timestampIso) > config.thresholds.staleVoiceHours * 3_600_000)
+  const waiting = Math.max(0, (state.audit[state.audit.length - 1]?.seq ?? 0) - state.syncedSeq)
   const access = state.audit.filter((row) => row.type === 'setRbac' || row.type === 'resetRbac' || row.type === 'saveUser').slice(-3).reverse()
   return {
     spend: [
@@ -189,7 +190,7 @@ function adminLines(state: AppState, config: HarnessConfig): Record<string, Draf
       line('info', `${state.usage.filter((row) => row.model === 'rules').length} of ${state.usage.length} calls were answered by local rules at no cost.`),
     ],
     health: [
-      line(state.audit.length - state.syncedSeq > 5 ? 'warn' : 'good', `${Math.max(0, (state.audit[state.audit.length - 1]?.seq ?? 0) - state.syncedSeq)} changes are waiting to sync.`),
+      line(waiting > 5 ? 'warn' : 'good', waiting === 0 ? 'Everything is synced.' : `${waiting} change${waiting === 1 ? ' is' : 's are'} waiting to sync.`),
       ...(stale.length ? [line('warn', `${stale.length} voice note${stale.length === 1 ? ' has' : 's have'} waited more than ${config.thresholds.staleVoiceHours} hours for a decision.`)] : []),
       line('info', `${state.attachments.length} evidence files, ${state.flags.filter(isOpen).length} open flags.`),
     ],

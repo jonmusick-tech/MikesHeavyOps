@@ -94,7 +94,7 @@ function TenantCard({ meta, active, jobs, people, units, contract, onOpen, onDel
         {jobs} job{jobs === 1 ? '' : 's'}, {people} people, {units} machines
       </p>
       <p className="tabular text-sm text-muted">
-        {money(contract)} under contract · {Math.max(1, Math.round(tenantBytes(meta.id) / 1024))} KB stored
+        {money(contract)} under contract{tenantBytes(meta.id) ? ` · ${Math.round(tenantBytes(meta.id) / 1024)} KB stored` : ''}
       </p>
       <div className="mt-3 flex gap-2">
         {active ? (

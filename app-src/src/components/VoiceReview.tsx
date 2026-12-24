@@ -4,7 +4,7 @@ import { reporterOf } from '../lib/flags'
 import { stamp } from '../lib/format'
 import { geoLabel } from '../lib/location'
 import { toast } from '../lib/toast'
-import { applyField, currentValues, decisionFor, FIELD_INPUTS, KIND_LABEL, openFields, pendingFlags, summarize } from '../lib/voice/apply'
+import { applyField, currentValues, decisionFor, FIELD_INPUTS, KIND_LABEL, openFields, pendingFlags, summarize, summarizeEs } from '../lib/voice/apply'
 import { useStore } from '../store/context'
 import type { DistilledField, FieldValues, FlagOption, TranscriptFlag, VoiceRecord } from '../typesOps'
 import { EvidenceStrip } from './Evidence'
@@ -12,6 +12,27 @@ import { Button, StatusPill } from './ui'
 
 const FLAG_TONE: Record<TranscriptFlag['kind'], string> = {
   number: 'bg-[#ffe08a]', unit: 'bg-[#ffe08a]', meridiem: 'bg-[#ffe08a]', name: 'bg-[#ffe08a]', equipment: 'bg-[#ffe08a]', task: 'bg-[#ffe08a]', homophone: 'bg-[#ffd2b8]', glossary: 'bg-[#cfe6f7]',
+}
+
+function reasonFor(flag: TranscriptFlag, spanish: boolean | undefined): string {
+  if (!spanish) return flag.reason
+  const labels = flag.options.map((row) => row.label)
+  switch (flag.kind) {
+    case 'number':
+      return `${labels.join(' y ')} suenan igual con ruido`
+    case 'unit':
+      return 'Revisa la unidad. La cantera vende la grava por tonelada'
+    case 'meridiem':
+      return 'No se dijo si es AM o PM'
+    case 'name':
+      return 'Es el nombre más parecido en la lista'
+    case 'equipment':
+      return labels.length > 1 ? 'Más de una máquina coincide' : 'Se reconoció por el modelo, no por el número'
+    case 'task':
+      return 'No quedó clara la tarea'
+    default:
+      return flag.reason
+  }
 }
 
 function RawText({ record }: { record: VoiceRecord }) {
@@ -112,7 +133,7 @@ export function VoiceReview({ record, spanish }: { record: VoiceRecord; spanish?
               return (
                 <div key={flag.id}>
                   <div className="text-[13px]">
-                    {flag.heard ? <b>“{flag.heard}”</b> : <b>{t('Which task?', '¿Cuál tarea?')}</b>} <span className="text-muted">{flag.reason}.</span>
+                    {flag.heard ? <b>“{flag.heard}”</b> : <b>{t('Which task?', '¿Cuál tarea?')}</b>} <span className="text-muted">{reasonFor(flag, spanish)}.</span>
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-2">
                     {flag.options.map((option) => (
@@ -172,7 +193,7 @@ export function VoiceReview({ record, spanish }: { record: VoiceRecord; spanish?
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-1.5 text-[14px] font-medium">{summarize(field.kind, values, state)}</p>
+                  <p className="mt-1.5 text-[14px] font-medium">{field.kind === 'diary' ? (spanish ? record.pairedSpanish : String(values.note)) : (spanish ? summarizeEs : summarize)(field.kind, values, state)}</p>
                 )}
                 {!decision ? (
                   <div className="mt-2.5 flex flex-wrap gap-2">
