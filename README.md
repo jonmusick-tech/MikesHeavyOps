@@ -1,38 +1,41 @@
 # HeavyOps
 
-Unofficial HCSS-style civil construction suite. HeavyOps is a client-side Vite + React app inspired by HeavyBid, HeavyJob, Resource Planner, Equipment360, and HeavyJob Safety. It is not affiliated with Heavy Construction Systems Specialists, LLC.
+Software that keeps heavy civil jobs under budget. Crews talk to it in English or Spanish, the schedule recalculates when something slips, and every hour lost or saved is priced.
 
-**Live app:** [https://jonmusick-tech.github.io/MikesHeavyOps/](https://jonmusick-tech.github.io/MikesHeavyOps/)
+**Live demo:** [https://jonmusick-tech.github.io/MikesHeavyOps/](https://jonmusick-tech.github.io/MikesHeavyOps/). No login, no API key, nothing to install. Sample data only.
 
-## Modules
+Not affiliated with Heavy Construction Systems Specialists, LLC.
 
-- **HeavyBid** — create, edit, duplicate, and delete estimates; bid items and activities with production rates; Rate Book resource assignments; live bid math; convert a won bid to an active job; CSV and print/PDF bid sheet
-- **HeavyJob** — jobs and cost codes, daily time cards, production history, daily diary, T&M tickets, and change orders with live job-cost rollups
-- **Resource Planner** — daily/weekly crew and equipment dispatch, conflict detection, copy previous day, and filters
-- **Equipment360** — fleet units, meter readings, fuel, PM, and work orders
-- **Safety** — JHAs, pre-trip inspections that can open work orders, toolbox talks, and incident / near-miss reports
-- **Rate Book** — employees, labor classes, equipment classes, materials, and subcontractors
-- **AI Copilot** — live bid, job-cost, dispatch, and fleet diagnostics plus grounded Q&A (local rules engine; cloud LLM ready)
-- **Admin & Accounts** — users and roles, company profile, module catalog, auth/sync readiness, and backups
-- **Data Tools** — JSON backup/restore, module CSVs, blank workspace, and demo reset
+## What is in it
 
-Sample jobs are Arizona heavy-civil / DOT work. All data stays in the browser (`localStorage`); there is no backend.
+**For each role**
+- **Day Worker:** My Day in English or Spanish, with start time, tasks, gear, safety talk, clock-in, and time sign-off
+- **Site Boss:** Daily Huddle that recalculates every crew when one task slips, a seven-day board, and tomorrow's sheets written in each person's language
+- **Superintendent:** 30-day lookahead with drag to re-sequence, equipment contention, and readiness gates
+- **Project Manager:** forecast profit, profit at risk, unbilled changes with voice evidence, and savings waiting for a decision
+- **Admin:** client instances, permissions, location policy, audit log, snapshots, unit economics, and AI harness settings
 
-## Repository layout
+**For everyone**
+- **Voice capture** that keeps the exact words, flags likely mishearings ("clutch" for "caliche", 15 for 50), asks before it guesses, and posts only what a person approves
+- **Quality flags** anyone can raise on any task, with an owner and a clock
+- **Photo, video, and PDF evidence** with a SHA-256 hash and time
 
-- `/` — production static build served by GitHub Pages from `main` root (`index.html`, `assets/`, `.nojekyll`)
-- `app-src/` — full Vite + React + TypeScript + Tailwind source
+**Optimizers that show their math:** machine fit, pipe and rebar cuts, weather and cure windows, overtime and crew load, idle fuel, haul tickets, and a scored risk radar
 
-## Run locally
+**The original suite:** estimating, job costing, timecards, diary, T&M, change orders, dispatch, fleet, safety, rate book, and exports
 
-```bash
-cd app-src
-npm install
-npm run dev
-```
+## Repository
 
-Production build uses `base: './'` so the same files work from a GitHub Pages project path.
+| Path | What it is |
+|---|---|
+| `/` (`index.html`, `assets/`, `sw.js`) | Built site that GitHub Pages serves from `main` |
+| `app-src/` | Web app source. See [app-src/README.md](app-src/README.md) |
+| `backend/` | API for paying clients: Postgres row-level security, auth, AI gateway, spend caps. See [backend/README.md](backend/README.md) and [backend/DEPLOY.md](backend/DEPLOY.md) |
 
-## GitHub Pages
+The public site never needs the backend. To publish a change, run `npm run publish:pages` in `app-src/` and commit the result.
 
-This repository is set up for simple branch deployment: GitHub Pages serves `main` from `/ (root)`. After merge, enable Pages with **Deploy from a branch** → `main` / `/ (root)`.
+## What is real in the demo
+
+Real: the optimizer math, schedule cascade, live Open-Meteo forecast, browser speech recognition, device location at clock-in, file hashing, and offline use.
+
+Simulated or local: fleet GPS is generated, notes are read by rules instead of a language model, and all data stays in your browser. Wage rates, production factors, risk odds, and savings are planning values, not anyone's history.

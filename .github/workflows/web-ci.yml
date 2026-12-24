@@ -1,0 +1,39 @@
+name: Web app
+
+# Checks only. GitHub Pages keeps deploying from the main branch root on its own.
+on:
+  pull_request:
+    paths: ['app-src/**', 'index.html', 'assets/**', 'sw.js', '.github/workflows/web-ci.yml']
+  push:
+    branches: [main]
+    paths: ['app-src/**', 'index.html', 'assets/**', 'sw.js']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app-src
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app-src/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Published files match the source
+        run: |
+          diff -r dist/assets ../assets
+          for file in index.html sw.js favicon.svg og.jpg; do cmp "dist/$file" "../$file"; done
+      - name: End-to-end check of the published files
+        run: npm run verify -- --root ..
