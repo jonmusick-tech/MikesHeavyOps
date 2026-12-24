@@ -86,7 +86,7 @@ export function EstimateEntry() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Estimate Entry — Tree View</h1>
-          <p className="text-sm text-[#5c6b78]">
+          <p className="text-sm text-[#526170]">
             {estimate.number} · {estimate.name}
           </p>
         </div>
@@ -157,7 +157,7 @@ export function EstimateEntry() {
         >
           <TextInput placeholder="Filter bid items, crews…" value={filter} onChange={(e) => setFilter(e.target.value)} />
           <div className="mt-2 max-h-[70vh] space-y-1 overflow-y-auto">
-            {visible.length === 0 ? <div className="text-sm text-[#5c6b78]">No bid items yet.</div> : null}
+            {visible.length === 0 ? <div className="text-sm text-[#526170]">No bid items yet.</div> : null}
             {visible.map((row) => {
               const open = expanded[row.id] ?? row.id === item?.id
               const selected = row.id === item?.id
@@ -170,7 +170,7 @@ export function EstimateEntry() {
                       setExpanded((prev) => ({ ...prev, [row.id]: true }))
                     }}
                     className={`flex w-full items-center gap-1 rounded px-1 py-1 text-left text-[12px] ${
-                      selected ? 'bg-[#0b1c2c] text-white' : 'hover:bg-[#efe9dc]'
+                      selected ? 'bg-[#0b1c2c] text-white' : 'hover:bg-[#e4e9ee]'
                     }`}
                   >
                     <span
@@ -191,7 +191,7 @@ export function EstimateEntry() {
                           type="button"
                           onClick={() => dispatch({ type: 'selectBidItem', bidItemId: row.id, activityId: act.id })}
                           className={`ml-5 flex w-[calc(100%-1.25rem)] items-center gap-1 rounded px-1 py-1 text-left text-[11px] ${
-                            act.id === activity?.id ? 'bg-[#e0a01a] font-semibold text-[#1a1406]' : 'text-[#5c6b78] hover:bg-[#efe9dc]'
+                            act.id === activity?.id ? 'bg-[#e0a01a] font-semibold text-[#1a1406]' : 'text-[#526170] hover:bg-[#e4e9ee]'
                           }`}
                         >
                           {act.code} · {act.description}
@@ -677,7 +677,7 @@ export function EstimateEntry() {
                   </tbody>
                 </table>
               </ScrollTable>
-              <div className="mt-2 text-[11px] text-[#5c6b78]">
+              <div className="mt-2 text-[11px] text-[#526170]">
                 Pick labor, equipment, material, and subcontract items from the Rate Book. Crew-tied quantities scale when production
                 rate or crew hours change. Activity quantity {qty(activity.quantity)} {activity.unit}. Direct {money(actCost.direct)}.
               </div>
@@ -692,8 +692,8 @@ export function EstimateEntry() {
 function Readout({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5c6b78]">{label}</div>
-      <div className="tabular rounded border border-[#d7d0c3] bg-[#f7f2e8] px-2 py-1.5 text-sm font-semibold">{value}</div>
+      <div className="mb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#526170]">{label}</div>
+      <div className="tabular rounded border border-[#cbd3db] bg-[#f7f2e8] px-2 py-1.5 text-sm font-semibold">{value}</div>
     </div>
   )
 }

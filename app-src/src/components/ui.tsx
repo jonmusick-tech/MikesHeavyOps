@@ -14,7 +14,7 @@ export function Panel({
   return (
     <section className={`panel min-w-0 ${className}`}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7d0c3] px-3 py-2">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#cbd3db] px-3 py-2">
           {title ? <h2 className="section-title">{title}</h2> : <span />}
           {actions}
         </header>
@@ -33,7 +33,7 @@ export function Field({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5c6b78]">{label}</span>
+      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#526170]">{label}</span>
       {children}
     </label>
   )
@@ -55,7 +55,7 @@ export function EmptyState({ title, detail, action }: { title: string; detail: s
   return (
     <div className="panel p-5">
       <div className="font-semibold text-[#0b1c2c]">{title}</div>
-      <p className="mt-1 text-sm text-[#5c6b78]">{detail}</p>
+      <p className="mt-1 text-sm text-[#526170]">{detail}</p>
       {action ? <div className="mt-3">{action}</div> : null}
     </div>
   )
@@ -83,9 +83,9 @@ export function Kpi({
   const color = tone === 'good' ? 'text-[#1f7a4d]' : tone === 'warn' ? 'text-[#b86e00]' : tone === 'bad' ? 'text-[#b42318]' : 'text-[#0b1c2c]'
   return (
     <div className="panel min-w-0 px-3 py-2">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5c6b78]">{label}</div>
+      <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#526170]">{label}</div>
       <div className={`tabular mt-1 truncate text-xl font-semibold ${color}`}>{value}</div>
-      {hint ? <div className="mt-0.5 text-[11px] text-[#5c6b78]">{hint}</div> : null}
+      {hint ? <div className="mt-0.5 text-[11px] text-[#526170]">{hint}</div> : null}
     </div>
   )
 }
@@ -117,7 +117,7 @@ export function PageHeader({
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div className="min-w-0">
         <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">{title}</h1>
-        {subtitle ? <p className="text-sm text-[#5c6b78]">{subtitle}</p> : null}
+        {subtitle ? <p className="text-sm text-[#526170]">{subtitle}</p> : null}
       </div>
       {actions ? <div className="no-print flex flex-wrap gap-2">{actions}</div> : null}
     </div>
@@ -137,10 +137,10 @@ export function PrintBanner({
 }) {
   return (
     <div className="print-only mb-4 border-b border-[#0b1c2c] pb-3">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#5c6b78]">{company}</div>
-      {location ? <div className="text-[11px] text-[#5c6b78]">{location}</div> : null}
+      <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#526170]">{company}</div>
+      {location ? <div className="text-[11px] text-[#526170]">{location}</div> : null}
       <div className="mt-1 font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">{title}</div>
-      {meta ? <div className="text-sm text-[#5c6b78]">{meta}</div> : null}
+      {meta ? <div className="text-sm text-[#526170]">{meta}</div> : null}
     </div>
   )
 }
@@ -155,6 +155,6 @@ export function StatusPill({ label, tone }: { label: string; tone: 'good' | 'war
           ? 'bg-[#fdecea] text-[#b42318]'
           : tone === 'navy'
             ? 'bg-[#0b1c2c] text-white'
-            : 'bg-[#efe9dc] text-[#5c6b78]'
+            : 'bg-[#e4e9ee] text-[#526170]'
   return <span className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${cls}`}>{label}</span>
 }

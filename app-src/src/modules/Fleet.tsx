@@ -6,7 +6,8 @@ import { Button, Field, Kpi, Panel, ScrollTable, Select, TextInput } from '../co
 import type { Equipment, EquipmentStatus, WorkOrder, WorkOrderPriority } from '../types'
 
 export function Fleet() {
-  const { state, dispatch } = useStore()
+  const { state, dispatch, can } = useStore()
+  const showCost = can('see.cost')
   const [equipmentId, setEquipmentId] = useState(state.equipment[0]?.id ?? '')
   const [editing, setEditing] = useState<Equipment | null>(null)
   const [description, setDescription] = useState('')
@@ -46,11 +47,13 @@ export function Fleet() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Equipment360 — Fleet</h1>
-          <p className="text-sm text-[#5c6b78]">Units, meter readings, fuel, PM, and shop work orders.</p>
+          <p className="text-sm text-[#526170]">Units, meter readings, fuel, PM, and shop work orders.</p>
         </div>
-        <Button tone="amber" onClick={() => setEditing(blankUnit())}>
-          Add Equipment
-        </Button>
+        {can('do.onboard') ? (
+          <Button tone="amber" onClick={() => setEditing(blankUnit())}>
+            Add Equipment
+          </Button>
+        ) : null}
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
         <Kpi label="Fleet units" value={String(state.equipment.filter((row) => row.status !== 'Retired').length)} />
@@ -143,7 +146,7 @@ export function Fleet() {
                 <th>Make / Model</th>
                 <th>Class</th>
                 <th>Hours</th>
-                <th>Rate</th>
+                {showCost ? <th>Rate</th> : null}
                 <th>Status</th>
                 <th>Job</th>
                 <th></th>
@@ -152,7 +155,7 @@ export function Fleet() {
             <tbody>
               {state.equipment.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-sm text-[#5c6b78]">
+                  <td colSpan={8} className="py-6 text-center text-sm text-[#526170]">
                     No fleet units yet. Add equipment to start meters, fuel, and work orders.
                   </td>
                 </tr>
@@ -163,7 +166,7 @@ export function Fleet() {
                   <td>{unit.makeModel || unit.name}</td>
                   <td>{unit.klass}</td>
                   <td className="tabular">{unit.hourMeter}</td>
-                  <td className="tabular">{unit.hourlyRate}</td>
+                  {showCost ? <td className="tabular">{unit.hourlyRate}</td> : null}
                   <td>
                     <Select value={unit.status} onChange={(e) => dispatch({ type: 'updateEquipment', id: unit.id, patch: { status: e.target.value as EquipmentStatus } })}>
                       <option>Active</option>
@@ -172,14 +175,16 @@ export function Fleet() {
                       <option>Retired</option>
                     </Select>
                     {effectiveEquipmentStatus(unit) !== unit.status ? (
-                      <div className="text-[10px] text-[#5c6b78]">{effectiveEquipmentStatus(unit)}</div>
+                      <div className="text-[10px] text-[#526170]">{effectiveEquipmentStatus(unit)}</div>
                     ) : null}
                   </td>
                   <td>{state.jobs.find((job) => job.id === unit.assignedJobId)?.number ?? 'Yard'}</td>
                   <td className="space-x-2">
-                    <button type="button" className="underline" onClick={() => setEditing(unit)}>
-                      Edit
-                    </button>
+                    {showCost ? (
+                      <button type="button" className="underline" onClick={() => setEditing(unit)}>
+                        Edit
+                      </button>
+                    ) : null}
                     <button type="button" onClick={() => dispatch({ type: 'retireEquipment', id: unit.id })}>
                       Retire
                     </button>
@@ -273,12 +278,16 @@ export function Fleet() {
               <option>Critical</option>
             </Select>
           </Field>
-          <Field label="Parts $">
-            <TextInput className="tabular" value={partsCost} onChange={(e) => setPartsCost(parseNum(e.target.value))} />
-          </Field>
-          <Field label="Labor $">
-            <TextInput className="tabular" value={laborCost} onChange={(e) => setLaborCost(parseNum(e.target.value))} />
-          </Field>
+          {showCost ? (
+            <>
+              <Field label="Parts $">
+                <TextInput className="tabular" value={partsCost} onChange={(e) => setPartsCost(parseNum(e.target.value))} />
+              </Field>
+              <Field label="Labor $">
+                <TextInput className="tabular" value={laborCost} onChange={(e) => setLaborCost(parseNum(e.target.value))} />
+              </Field>
+            </>
+          ) : null}
           <div className="lg:col-span-3">
             <Field label="Description">
               <TextInput value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -328,8 +337,8 @@ export function Fleet() {
                 <th>Unit</th>
                 <th>Description</th>
                 <th>Priority</th>
-                <th>Parts</th>
-                <th>Labor</th>
+                {showCost ? <th>Parts</th> : null}
+                {showCost ? <th>Labor</th> : null}
                 <th>Status</th>
                 <th></th>
               </tr>
@@ -341,8 +350,8 @@ export function Fleet() {
                   <td>{state.equipment.find((unit) => unit.id === order.equipmentId)?.code}</td>
                   <td>{order.description}</td>
                   <td>{order.priority}</td>
-                  <td className="tabular">{order.partsCost}</td>
-                  <td className="tabular">{order.laborCost}</td>
+                  {showCost ? <td className="tabular">{order.partsCost}</td> : null}
+                  {showCost ? <td className="tabular">{order.laborCost}</td> : null}
                   <td>
                     <Select value={order.status} onChange={(e) => dispatch({ type: 'setWorkOrderStatus', id: order.id, status: e.target.value as WorkOrder['status'] })}>
                       <option>Open</option>

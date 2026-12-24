@@ -6,12 +6,12 @@ export function BarChart({
   keys: { name: string; color: string }[]
 }) {
   if (rows.length === 0) {
-    return <div className="text-sm text-[#5c6b78]">No series to chart yet.</div>
+    return <div className="text-sm text-[#526170]">No series to chart yet.</div>
   }
   const max = Math.max(1, ...rows.flatMap((row) => row.values))
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-3 text-[11px] text-[#5c6b78]">
+      <div className="flex flex-wrap gap-3 text-[11px] text-[#526170]">
         {keys.map((key) => (
           <span key={key.name} className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-sm" style={{ background: key.color }} />
@@ -21,12 +21,12 @@ export function BarChart({
       </div>
       {rows.map((row) => (
         <div key={row.label} className="grid grid-cols-[72px_1fr] items-center gap-2 sm:grid-cols-[88px_1fr]">
-          <div className="truncate text-[11px] text-[#5c6b78]" title={row.label}>
+          <div className="truncate text-[11px] text-[#526170]" title={row.label}>
             {row.label}
           </div>
           <div className="space-y-1">
             {row.values.map((value, index) => (
-              <div key={keys[index]?.name ?? index} className="h-2 rounded-sm bg-[#efe9dc]">
+              <div key={keys[index]?.name ?? index} className="h-2 rounded-sm bg-[#e4e9ee]">
                 <div
                   className="h-2 rounded-sm"
                   style={{ width: `${Math.max(2, (value / max) * 100)}%`, background: keys[index]?.color ?? '#0b1c2c' }}
@@ -46,7 +46,7 @@ export function VarianceChart({
   rows: { label: string; variance: number }[]
 }) {
   if (rows.length === 0) {
-    return <div className="text-sm text-[#5c6b78]">No variance to chart yet.</div>
+    return <div className="text-sm text-[#526170]">No variance to chart yet.</div>
   }
   const max = Math.max(1, ...rows.map((row) => Math.abs(row.variance)))
   return (
@@ -56,11 +56,11 @@ export function VarianceChart({
         const positive = row.variance >= 0
         return (
           <div key={row.label} className="grid grid-cols-[72px_1fr] items-center gap-2 sm:grid-cols-[88px_1fr]">
-            <div className="truncate text-[11px] text-[#5c6b78]" title={row.label}>
+            <div className="truncate text-[11px] text-[#526170]" title={row.label}>
               {row.label}
             </div>
-            <div className="relative h-3 rounded-sm bg-[#efe9dc]">
-              <div className="absolute inset-y-0 left-1/2 w-px bg-[#c8c0b2]" />
+            <div className="relative h-3 rounded-sm bg-[#e4e9ee]">
+              <div className="absolute inset-y-0 left-1/2 w-px bg-[#aeb9c4]" />
               <div
                 className="absolute inset-y-0 rounded-sm"
                 style={{
@@ -87,7 +87,7 @@ export function GroupedColumnChart({
   height?: number
 }) {
   if (rows.length === 0) {
-    return <div className="text-sm text-[#5c6b78]">No cost codes to chart yet.</div>
+    return <div className="text-sm text-[#526170]">No cost codes to chart yet.</div>
   }
   const max = Math.max(1, ...rows.flatMap((row) => row.values))
   const groupWidth = 56
@@ -100,7 +100,7 @@ export function GroupedColumnChart({
 
   return (
     <div className="max-w-full overflow-x-auto">
-      <div className="mb-2 flex flex-wrap gap-3 text-[11px] text-[#5c6b78]">
+      <div className="mb-2 flex flex-wrap gap-3 text-[11px] text-[#526170]">
         {keys.map((key) => (
           <span key={key.name} className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-sm" style={{ background: key.color }} />
@@ -109,7 +109,7 @@ export function GroupedColumnChart({
         ))}
       </div>
       <svg viewBox={`0 0 ${width} ${chartHeight}`} className="h-auto w-full min-w-[320px]" role="img" aria-label="Budget vs actual vs projected">
-        <line x1="24" y1={plotBottom} x2={width - 8} y2={plotBottom} stroke="#d7d0c3" />
+        <line x1="24" y1={plotBottom} x2={width - 8} y2={plotBottom} stroke="#cbd3db" />
         {rows.map((row, rowIndex) => {
           const x0 = 32 + rowIndex * groupWidth
           return (
@@ -119,7 +119,7 @@ export function GroupedColumnChart({
                 const x = x0 + index * barWidth
                 return <rect key={keys[index]?.name ?? index} x={x} y={plotBottom - h} width={barWidth - 2} height={Math.max(h, 1)} fill={keys[index]?.color ?? '#0b1c2c'} rx="1" />
               })}
-              <text x={x0 + (keys.length * barWidth) / 2} y={chartHeight - 8} textAnchor="middle" fontSize="9" fill="#5c6b78">
+              <text x={x0 + (keys.length * barWidth) / 2} y={chartHeight - 8} textAnchor="middle" fontSize="9" fill="#526170">
                 {row.label}
               </text>
             </g>
@@ -152,7 +152,7 @@ export function DonutChart({
   return (
     <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
       <svg viewBox="0 0 140 140" className="h-36 w-36 shrink-0" role="img" aria-label={centerLabel}>
-        <circle cx="70" cy="70" r={radius} fill="none" stroke="#efe9dc" strokeWidth={stroke} />
+        <circle cx="70" cy="70" r={radius} fill="none" stroke="#e4e9ee" strokeWidth={stroke} />
         {total > 0
           ? arcs.map((slice) => (
               <circle
@@ -172,7 +172,7 @@ export function DonutChart({
         <text x="70" y="66" textAnchor="middle" fontSize="16" fontWeight="700" fill="#0b1c2c">
           {centerValue}
         </text>
-        <text x="70" y="82" textAnchor="middle" fontSize="9" fill="#5c6b78">
+        <text x="70" y="82" textAnchor="middle" fontSize="9" fill="#526170">
           {centerLabel}
         </text>
       </svg>
@@ -199,7 +199,7 @@ export function StackedHealthBar({
   const total = Math.max(1, segments.reduce((sum, row) => sum + row.value, 0))
   return (
     <div>
-      <div className="flex h-4 overflow-hidden rounded-sm bg-[#efe9dc]">
+      <div className="flex h-4 overflow-hidden rounded-sm bg-[#e4e9ee]">
         {segments.map((segment) => (
           <div
             key={segment.label}
@@ -211,7 +211,7 @@ export function StackedHealthBar({
       <div className="mt-2 grid gap-1 sm:grid-cols-2">
         {segments.map((segment) => (
           <div key={segment.label} className="flex items-center justify-between text-[12px]">
-            <span className="inline-flex items-center gap-1.5 text-[#5c6b78]">
+            <span className="inline-flex items-center gap-1.5 text-[#526170]">
               <span className="h-2 w-2 rounded-sm" style={{ background: segment.color }} />
               {segment.label}
             </span>

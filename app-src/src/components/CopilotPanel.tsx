@@ -5,7 +5,7 @@ import { useStore } from '../store/context'
 import type { RouteId } from '../types'
 import { Button, StatusPill } from './ui'
 
-const PROMPTS = ['Which jobs are over budget?', 'Summarize our open bids', 'Any fleet issues?', 'Any dispatch conflicts?']
+const PROMPTS = ['What is slipping this week?', 'Any open quality flags?', 'Which jobs are over budget?', 'Summarize our open bids', 'Any fleet issues?', 'Any dispatch conflicts?']
 
 export function CopilotPanel({
   onJump,
@@ -36,7 +36,7 @@ export function CopilotPanel({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <StatusPill label={provider.status} tone="good" />
-        <span className="text-[12px] text-[#5c6b78]">
+        <span className="text-[12px] text-[#526170]">
           {alerts} alert{alerts === 1 ? '' : 's'} · {watches} watch item{watches === 1 ? '' : 's'}
         </span>
       </div>
@@ -50,7 +50,7 @@ export function CopilotPanel({
       ) : null}
 
       <div>
-        <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5c6b78]">Ask the workspace</div>
+        <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#526170]">Ask the workspace</div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             className="input"
@@ -59,7 +59,7 @@ export function CopilotPanel({
             onKeyDown={(event) => {
               if (event.key === 'Enter') void ask(question)
             }}
-            placeholder="Which jobs are over budget?"
+            placeholder="What is slipping this week?"
             aria-label="Ask Copilot"
           />
           <Button tone="amber" onClick={() => void ask(question)} disabled={busy}>
@@ -71,7 +71,7 @@ export function CopilotPanel({
             <button
               key={prompt}
               type="button"
-              className="rounded border border-[#d7d0c3] bg-white px-2 py-1 text-[11px] text-[#1c2834] hover:bg-[#fff4d6]"
+              className="rounded border border-[#cbd3db] bg-white px-2 py-1 text-[11px] text-[#1c2834] hover:bg-[#fff4d6]"
               onClick={() => void ask(prompt)}
             >
               {prompt}
@@ -81,7 +81,7 @@ export function CopilotPanel({
       </div>
 
       {answer ? (
-        <div className="rounded border border-[#d7d0c3] bg-white p-3">
+        <div className="rounded border border-[#cbd3db] bg-white p-3">
           <div className="text-sm font-semibold text-[#0b1c2c]">{answer.title}</div>
           <pre className="mt-1 whitespace-pre-wrap font-sans text-sm text-[#1c2834]">{answer.body}</pre>
         </div>
@@ -111,8 +111,8 @@ export function CopilotPanel({
 
 function SummaryCard({ label, count }: { label: string; count: number }) {
   return (
-    <div className="rounded border border-[#d7d0c3] bg-white px-3 py-2">
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-[#5c6b78]">{label}</div>
+    <div className="rounded border border-[#cbd3db] bg-white px-3 py-2">
+      <div className="text-[10px] font-semibold uppercase tracking-wide text-[#526170]">{label}</div>
       <div className="tabular text-lg font-semibold text-[#0b1c2c]">{count}</div>
     </div>
   )
@@ -131,18 +131,18 @@ function FindingList({
 }) {
   return (
     <div>
-      <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5c6b78]">{title}</div>
+      <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#526170]">{title}</div>
       {rows.length === 0 ? (
-        <div className="rounded border border-[#d7d0c3] bg-[#e8f6ee] px-3 py-2 text-sm text-[#1f7a4d]">{empty}</div>
+        <div className="rounded border border-[#cbd3db] bg-[#e8f6ee] px-3 py-2 text-sm text-[#1f7a4d]">{empty}</div>
       ) : (
         <div className="space-y-2">
           {rows.map((row) => (
-            <div key={row.id} className="rounded border border-[#d7d0c3] bg-white px-3 py-2">
+            <div key={row.id} className="rounded border border-[#cbd3db] bg-white px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusPill label={row.severity} tone={row.severity === 'alert' ? 'bad' : row.severity === 'watch' ? 'warn' : 'navy'} />
                 <div className="text-sm font-semibold text-[#0b1c2c]">{row.title}</div>
               </div>
-              <p className="mt-1 text-sm text-[#5c6b78]">{row.detail}</p>
+              <p className="mt-1 text-sm text-[#526170]">{row.detail}</p>
               {row.action ? <p className="mt-1 text-[12px] text-[#1c2834]">{row.action}</p> : null}
               {row.link ? (
                 <button

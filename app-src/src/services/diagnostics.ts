@@ -1,5 +1,8 @@
 import { bidItemTotals, estimateTotals, jobRollup, pmDue } from '../lib/calc'
 import { money, pct } from '../lib/format'
+import { roleCan } from '../lib/rbac'
+import { projectBoard } from '../lib/cascade'
+import { isOpen, slaLabel } from '../lib/flags'
 import type { AppState, DispatchAssignment, Estimate } from '../types'
 import type { CopilotAnswer, DiagnosticFinding } from './aiProvider'
 
@@ -217,8 +220,22 @@ export function auditFleetAndDispatch(state: AppState): DiagnosticFinding[] {
   return findings
 }
 
+function auditSchedule(state: AppState): DiagnosticFinding[] {
+  const board = projectBoard(state)
+  const slips = board.hits
+    .filter((row) => row.causes.some((cause) => cause.kind === 'delay' || cause.kind === 'machine' || cause.kind === 'blocked'))
+    .map((row) => {
+      const task = state.tasks.find((item) => item.id === row.taskId)
+      return finding({ id: `slip-${row.taskId}`, area: 'dispatch', severity: 'alert', title: `${task?.title} is ${row.slip.toFixed(1)} hrs late`, detail: `${row.causes[0]?.text}. ${board.hits.length - 1} other task(s) move with it.`, action: 'Settle it in the huddle.', link: { label: 'Open huddle', route: 'huddle' } })
+    })
+  const flags = state.flags.filter((row) => isOpen(row) && (row.severity === 'high' || row.severity === 'stop-work')).map((row) => finding({ id: `flag-${row.id}`, area: 'safety', severity: 'alert', title: `${row.number} ${row.title}`, detail: `${slaLabel(row)}. Owner: ${row.ownerName}.`, link: { label: 'Open flags', route: 'quality' } }))
+  return [...slips, ...flags]
+}
+
+/** Money findings only go to roles that are allowed to see money. */
 export function runDiagnostics(state: AppState): DiagnosticFinding[] {
-  return [...auditBids(state), ...auditJobs(state), ...auditFleetAndDispatch(state)]
+  const can = (cap: 'see.margin' | 'see.cost') => roleCan(state, state.previewRole, cap)
+  return [...(can('see.margin') ? [...auditBids(state), ...auditJobs(state)] : []), ...auditSchedule(state), ...auditFleetAndDispatch(state)]
 }
 
 function listJobsOverBudget(state: AppState): string {
@@ -275,6 +292,24 @@ export function answerQuestion(state: AppState, question: string): CopilotAnswer
     }
   }
 
+  if (/(slip|late|behind|ripple|today|tomorrow|this week|huddle)/.test(q)) {
+    const board = projectBoard(state)
+    return {
+      title: 'What is slipping',
+      body: board.hits.length
+        ? board.hits.map((row) => `${state.tasks.find((task) => task.id === row.taskId)?.title}: ${row.slip.toFixed(1)} hrs late. ${row.causes[0]?.text ?? ''}`).join('\n')
+        : 'Every task on the board is on plan.',
+      findings: findings.filter((row) => row.area === 'dispatch'),
+      source: 'local-rules',
+    }
+  }
+  if (/(over budget|overrun|cac|job cost|losing money|open bid|pipeline|margin)/.test(q) && !roleCan(state, state.previewRole, 'see.margin')) {
+    return { title: 'Not available to this role', body: 'Bid and margin numbers are turned off for your role.', findings: [], source: 'local-rules' }
+  }
+  if (/(quality|flag|rework|defect)/.test(q)) {
+    const open = state.flags.filter(isOpen)
+    return { title: 'Open flags', body: open.length ? open.map((row) => `${row.number} ${row.title}. ${slaLabel(row)}, ${row.ownerName}.`).join('\n') : 'No open flags.', findings: findings.filter((row) => row.area === 'safety'), source: 'local-rules' }
+  }
   if (/(over budget|overrun|cac|job cost|losing money)/.test(q)) {
     return {
       title: 'Jobs vs budget',

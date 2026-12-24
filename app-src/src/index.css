@@ -7,9 +7,9 @@
   --color-navy-2: #12283c;
   --color-navy-3: #1b364d;
   --color-slate-ink: #1c2834;
-  --color-paper: #f3efe6;
-  --color-panel: #fffdf8;
-  --color-line: #d7d0c3;
+  --color-paper: #eef1f4;
+  --color-panel: #ffffff;
+  --color-line: #cbd3db;
   --color-amber: #e0a01a;
   --color-amber-2: #f0c14d;
   --color-good: #1f7a4d;
@@ -107,7 +107,7 @@ header .input {
   font-size: 0.78rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #5c6b78;
+  color: #526170;
 }
 
 table.data {
@@ -121,8 +121,8 @@ table.data th {
   font-size: 0.68rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #5c6b78;
-  background: #efe9dc;
+  color: #526170;
+  background: #e4e9ee;
   padding: 0.4rem 0.5rem;
   border-bottom: 1px solid var(--color-line);
   white-space: nowrap;
@@ -130,12 +130,12 @@ table.data th {
 
 table.data td {
   padding: 0.35rem 0.5rem;
-  border-bottom: 1px solid #ece6da;
+  border-bottom: 1px solid #e4e9ee;
   vertical-align: middle;
 }
 
 table.data tr:hover td {
-  background: #faf6ee;
+  background: #f4f7f9;
 }
 
 .flag-green { color: var(--color-good); }
@@ -202,4 +202,51 @@ table.data tr:hover td {
   button {
     color: inherit;
   }
+}
+
+/* ---- v2 ---- */
+@theme {
+  --color-muted: #526170;
+  --color-ink: #1c2834;
+  --color-well: #e4e9ee;
+}
+
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #e0a01a;
+  outline-offset: 2px;
+}
+
+/* Gloved-thumb targets for field screens. */
+.tap {
+  min-height: 56px;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 0.75rem 1rem;
+}
+
+.scroll-x {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hatch {
+  background-image: repeating-linear-gradient(135deg, #0b1c2c22 0 6px, transparent 6px 12px);
+}
+
+@keyframes mic-pulse {
+  from { box-shadow: 0 0 0 0 #e0a01a99; }
+  to { box-shadow: 0 0 0 22px #e0a01a00; }
+}
+
+.mic-live {
+  animation: mic-pulse 1.2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-live { animation: none; }
 }

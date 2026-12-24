@@ -1,4 +1,4 @@
-import type { AiSettings, CompanySettings, UserAccount, UserRole } from '../types'
+import type { AiSettings, CompanySettings, UserAccount } from '../types'
 
 export const DEFAULT_ACCENT = '#e0a01a'
 
@@ -13,6 +13,8 @@ export function defaultCompany(partial?: Partial<CompanySettings>): CompanySetti
     defaultProfitPct: 7,
     accent: DEFAULT_ACCENT,
     initials: 'SC',
+    lat: 32.4367,
+    lon: -111.2257,
     ...partial,
   }
 }
@@ -36,26 +38,21 @@ export function defaultAiSettings(): AiSettings {
 
 export function defaultUsers(): UserAccount[] {
   return [
-    { id: 'usr-owner', name: 'Mike Sonoran', email: 'mike@sonorancivil.example', role: 'Owner / Admin', active: true, title: 'Owner' },
-    { id: 'usr-est', name: 'Elena Ruiz', email: 'elena@sonorancivil.example', role: 'Chief Estimator', active: true, title: 'Chief Estimator' },
+    { id: 'usr-owner', name: 'Avery Stone', email: 'avery@sonorancivil.example', role: 'Admin', active: true, title: 'Owner' },
+    { id: 'usr-est', name: 'Elena Ruiz', email: 'elena@sonorancivil.example', role: 'Project Manager', active: true, title: 'Chief Estimator' },
     { id: 'usr-supt', name: 'Rita Campos', email: 'rita@sonorancivil.example', role: 'Superintendent', active: true, title: 'Superintendent' },
-    { id: 'usr-fleet', name: 'Dale Harmon', email: 'dale@sonorancivil.example', role: 'Fleet Manager', active: true, title: 'Fleet Manager' },
-    { id: 'usr-safety', name: 'Nina Patel', email: 'nina@sonorancivil.example', role: 'Safety Officer', active: true, title: 'Safety Officer' },
+    { id: 'usr-pm', name: 'Priya Shah', email: 'priya@sonorancivil.example', role: 'Project Manager', active: true, title: 'Project Manager' },
+    { id: 'usr-fm', name: 'Marisol Vega', email: 'marisol@sonorancivil.example', role: 'Site Boss', active: true, title: 'Pipe Foreman' },
+    { id: 'usr-wk', name: 'Mateo Delgado', email: '', role: 'Day Worker', active: true, title: 'Pipe Laborer' },
+    { id: 'usr-fleet', name: 'Dale Harmon', email: 'dale@sonorancivil.example', role: 'Superintendent', active: true, title: 'Fleet Manager' },
+    { id: 'usr-safety', name: 'Nina Patel', email: 'nina@sonorancivil.example', role: 'Superintendent', active: true, title: 'Safety Officer' },
   ]
 }
 
 export function blankUsers(): UserAccount[] {
   return [
-    { id: 'usr-owner', name: 'Owner', email: '', role: 'Owner / Admin', active: true, title: 'Owner' },
+    { id: 'usr-owner', name: 'Owner', email: '', role: 'Admin', active: true, title: 'Owner' },
   ]
-}
-
-export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
-  'Owner / Admin': ['All modules', 'Company profile', 'Users & roles', 'Rate book', 'Data backup', 'AI settings'],
-  'Chief Estimator': ['Dashboard', 'HeavyBid', 'Rate Book', 'AI Copilot'],
-  Superintendent: ['Dashboard', 'HeavyJob', 'Dispatch', 'Safety', 'AI Copilot'],
-  'Fleet Manager': ['Dashboard', 'Dispatch', 'Equipment360', 'AI Copilot'],
-  'Safety Officer': ['Dashboard', 'Safety', 'Equipment360', 'AI Copilot'],
 }
 
 export function initialsFromName(name: string): string {

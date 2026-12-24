@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { DISPATCH_CREWS } from '../data/seed'
 import { addDays, startOfWeek, todayIso, uid, weekDates, weekdayLabel } from '../lib/format'
 import { useStore } from '../store/context'
 import { Button, Field, Panel, Select } from '../components/ui'
@@ -17,6 +16,7 @@ export function ResourcePlanner() {
   const [filterJob, setFilterJob] = useState('')
   const [filterKind, setFilterKind] = useState('')
   const dates = weekDates(weekStart)
+  const crews = state.crews.map((row) => ({ id: row.id, name: `${row.code} ${row.name}` }))
 
   const visible = state.dispatch.filter((row) => {
     if (!dates.includes(row.date)) return false
@@ -42,7 +42,7 @@ export function ResourcePlanner() {
     kind === 'foreman'
       ? foremen.map((row) => ({ id: row.id, name: row.name }))
       : kind === 'crew'
-        ? DISPATCH_CREWS
+        ? crews
         : state.equipment.filter((row) => row.status !== 'Retired').map((row) => ({ id: row.id, name: `${row.code} · ${row.name}` }))
 
   const jobs = filterJob ? state.jobs.filter((job) => job.id === filterJob) : state.jobs
@@ -52,7 +52,7 @@ export function ResourcePlanner() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Resource Planner</h1>
-          <p className="text-sm text-[#5c6b78]">Daily and weekly crew and equipment dispatch. Drag a card or reassign it from the board.</p>
+          <p className="text-sm text-[#526170]">Daily and weekly crew and equipment dispatch. Drag a card or reassign it from the board. Tagged-out machines cannot be added.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setWeekStart(addDays(weekStart, -7))}>Previous Week</Button>
@@ -92,7 +92,7 @@ export function ResourcePlanner() {
               onChange={(e) => {
                 const next = e.target.value as DispatchKind
                 setKind(next)
-                setResourceId(next === 'foreman' ? foremen[0]?.id ?? '' : next === 'crew' ? DISPATCH_CREWS[0].id : state.equipment[0]?.id ?? '')
+                setResourceId(next === 'foreman' ? foremen[0]?.id ?? '' : next === 'crew' ? crews[0]?.id ?? '' : state.equipment[0]?.id ?? '')
               }}
             >
               <option value="foreman">Foreman</option>
@@ -166,7 +166,7 @@ export function ResourcePlanner() {
       </Panel>
 
       {state.jobs.length === 0 ? (
-        <div className="rounded border border-[#d7d0c3] bg-white px-3 py-6 text-center text-sm text-[#5c6b78]">
+        <div className="rounded border border-[#cbd3db] bg-white px-3 py-6 text-center text-sm text-[#526170]">
           No jobs to dispatch. Convert a won bid or create a HeavyJob project first.
         </div>
       ) : (
@@ -174,7 +174,7 @@ export function ResourcePlanner() {
         <div className="grid min-w-[980px] grid-cols-[140px_repeat(6,1fr)] gap-2">
           <div />
           {dates.map((item) => (
-            <div key={item} className="text-center text-[11px] font-semibold uppercase tracking-wide text-[#5c6b78]">
+            <div key={item} className="text-center text-[11px] font-semibold uppercase tracking-wide text-[#526170]">
               {weekdayLabel(item)} {item.slice(5)}
             </div>
           ))}
@@ -252,7 +252,7 @@ function JobRow({
       {dates.map((date) => (
         <div
           key={`${jobId}-${date}`}
-          className="min-h-28 rounded border border-[#d7d0c3] bg-white p-1"
+          className="min-h-28 rounded border border-[#cbd3db] bg-white p-1"
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
             const id = event.dataTransfer.getData('text/plain')
@@ -273,7 +273,7 @@ function JobRow({
                     ? 'bg-[#fdecea] text-[#b42318]'
                     : selected === row.id
                       ? 'bg-[#e0a01a] text-[#1a1406]'
-                      : 'bg-[#efe9dc] text-[#1c2834]'
+                      : 'bg-[#e4e9ee] text-[#1c2834]'
                 }`}
               >
                 <span className="font-semibold uppercase">{row.kind}</span> {row.resourceName} · {row.shift}

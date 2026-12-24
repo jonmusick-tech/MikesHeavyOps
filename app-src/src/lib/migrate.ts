@@ -1,4 +1,4 @@
-import { createBlankState, createSeedState } from '../data/seed'
+import { createBlankState, createSeedState, withSonoranOps } from '../data/seed'
 import { defaultAiSettings, defaultCompany, defaultUsers } from '../data/defaults'
 import { defaultEnabledModules } from '../modules/registry'
 import { createSeedRateBook } from '../data/rateBook'
@@ -15,10 +15,11 @@ import type {
   TimeCardLine,
   WorkOrder,
 } from '../types'
-import { SCHEMA_VERSION, USER_ROLES, type AiSettings, type CompanySettings, type UserAccount, type UserRole } from '../types'
-
-const V1_KEY = 'heavyops-demo-v1'
-export const STORAGE_KEY = 'heavyops-v2'
+import { SCHEMA_VERSION, type AiSettings, type CompanySettings, type UserAccount } from '../types'
+import { emptyOps } from '../data/seedOps'
+import type { Attachment, Crew, OpsState, QualityFlag, VoiceRecord } from '../typesOps'
+import { asRole, normalizeRbac } from './rbac'
+import { workdayToday } from './format'
 
 function asStatus(value: unknown): EstimateStatus {
   if (value === 'Submitted' || value === 'Won' || value === 'Lost' || value === 'Bidding') return value
@@ -212,7 +213,7 @@ function migrateUsers(raw: unknown): UserAccount[] {
   if (!Array.isArray(raw) || raw.length === 0) return defaultUsers()
   return raw.map((row, index) => {
     const item = row as Partial<UserAccount>
-    const role = USER_ROLES.includes(item.role as UserRole) ? (item.role as UserRole) : 'Superintendent'
+    const role = asRole(item.role)
     return {
       id: item.id ?? `usr-${index}`,
       name: item.name ?? 'Team member',
@@ -234,15 +235,63 @@ function migrateAi(raw: Partial<AiSettings> | undefined): AiSettings {
   }
 }
 
+/** Crews v1 kept as constants. A company that dispatched them keeps the same ids. */
+const V1_CREWS: Crew[] = [
+  { id: 'crew-exc', code: 'EXC-01', name: 'Earthwork', nameEs: 'Excavación', foremanId: '', memberIds: [], color: '#b86e00' },
+  { id: 'crew-pipe', code: 'PIPE-02', name: 'Pipe', nameEs: 'Tubería', foremanId: '', memberIds: [], color: '#1f6fb2' },
+  { id: 'crew-pave', code: 'PAVE-01', name: 'Paving', nameEs: 'Pavimento', foremanId: '', memberIds: [], color: '#3c4a57' },
+  { id: 'crew-abc', code: 'ABC-01', name: 'Base', nameEs: 'Base', foremanId: '', memberIds: [], color: '#1f7a4d' },
+]
+
+const list = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : [])
+
+function migrateOps(data: Partial<AppState>): OpsState {
+  const base = emptyOps(workdayToday())
+  const optimizer = data.optimizer
+  return {
+    crews: Array.isArray(data.crews) ? data.crews : V1_CREWS,
+    tasks: list(data.tasks),
+    gates: list(data.gates),
+    haulTickets: list(data.haulTickets),
+    voiceLog: list<VoiceRecord>(data.voiceLog).map((row) => ({ ...row, audioSeconds: row.audioSeconds ?? 0, attachmentIds: row.attachmentIds ?? [], geo: row.geo ?? null })),
+    shifts: list(data.shifts),
+    locationPolicy: { ...base.locationPolicy, ...data.locationPolicy },
+    flags: list<QualityFlag>(data.flags).map((row) => ({ ...row, geo: row.geo ?? null })),
+    attachments: list<Attachment>(data.attachments).map((row) => ({ ...row, geo: row.geo ?? null })),
+    harness: { ...base.harness, ...data.harness },
+    harnessHistory: list(data.harnessHistory),
+    briefings: list(data.briefings),
+    usage: list(data.usage),
+    spendCaps: { ...base.spendCaps, ...data.spendCaps },
+    economics: { ...base.economics, ...data.economics },
+    audit: list(data.audit),
+    syncedSeq: data.syncedSeq ?? 0,
+    notices: list(data.notices),
+    savings: list(data.savings),
+    optimizer: {
+      takt: { ...base.optimizer.takt, ...optimizer?.takt },
+      cut: { ...base.optimizer.cut, ...optimizer?.cut },
+      pour: { ...base.optimizer.pour, ...optimizer?.pour },
+      crewload: { ...base.optimizer.crewload, ...optimizer?.crewload },
+      fleet: { ...base.optimizer.fleet, ...optimizer?.fleet },
+    },
+    jsaSigned: data.jsaSigned ?? {},
+    actingEmployeeId: data.actingEmployeeId ?? '',
+    workerLang: data.workerLang === 'es' ? 'es' : 'en',
+    demoAnchor: data.demoAnchor ?? '',
+  }
+}
+
 export function normalizeState(raw: unknown): AppState {
   const blank = createBlankState()
   if (!raw || typeof raw !== 'object') return createSeedState()
   const data = raw as Partial<AppState> & { safety?: unknown[] }
   const estimates = (data.estimates ?? []).map((row) => migrateEstimate(row as Estimate))
   const jobs = data.jobs ?? []
-  const previewRole = USER_ROLES.includes(data.previewRole as UserRole) ? (data.previewRole as UserRole) : 'Owner / Admin'
-  return {
+  const isV1 = !Array.isArray(data.crews)
+  const state: AppState = {
     schemaVersion: SCHEMA_VERSION,
+    ...migrateOps(data),
     company: migrateCompany(data.company),
     rateBook: data.rateBook ?? createSeedRateBook(),
     estimates,
@@ -263,24 +312,12 @@ export function normalizeState(raw: unknown): AppState {
     selectedBidItemId: data.selectedBidItemId ?? estimates[0]?.bidItems[0]?.id ?? '',
     selectedActivityId: data.selectedActivityId ?? estimates[0]?.bidItems[0]?.activities[0]?.id ?? '',
     users: migrateUsers(data.users),
-    previewRole,
+    previewRole: asRole(data.previewRole, 'Admin'),
+    rbac: normalizeRbac(data.rbac),
     enabledModules: { ...defaultEnabledModules(), ...(data.enabledModules ?? {}) },
     ai: migrateAi(data.ai),
   }
+  const isSample = jobs.some((job) => job.id === 'job-i10') && jobs.some((job) => job.id === 'job-marana')
+  return isV1 && isSample ? withSonoranOps(state) : state
 }
 
-export function loadState(): AppState {
-  try {
-    const current = localStorage.getItem(STORAGE_KEY)
-    if (current) return normalizeState(JSON.parse(current))
-    const legacy = localStorage.getItem(V1_KEY)
-    if (legacy) return normalizeState(JSON.parse(legacy))
-    return createSeedState()
-  } catch {
-    return createSeedState()
-  }
-}
-
-export function persistState(state: AppState): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-}

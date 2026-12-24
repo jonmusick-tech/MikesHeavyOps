@@ -8,3 +8,10 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    // Resolved against the page, so the scope is /MikesHeavyOps/ on GitHub Pages and / anywhere else.
+    navigator.serviceWorker.register(new URL('sw.js', document.baseURI)).catch(() => undefined)
+  })
+}

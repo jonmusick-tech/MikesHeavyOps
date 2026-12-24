@@ -1,0 +1,135 @@
+# Local and single-machine beta stack: API, Postgres, MinIO, ClamAV.
+#
+#   cp .env.example .env      then fill in the first block, JWT_SECRET, and CORS_ORIGINS
+#   docker compose up -d --build
+#   docker compose --profile seed run --rm seed      sample companies, optional
+#
+# This runs in development mode because MinIO and the API speak plain HTTP here. See DEPLOY.md for production.
+name: heavyops
+
+x-api: &api
+  build: .
+  image: heavyops-api
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: heavyops_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: heavyops
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U heavyops_owner -d heavyops']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: quay.io/minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${CORS_ORIGINS:-http://localhost:5173}
+    ports: ['127.0.0.1:9000:9000', '127.0.0.1:9001:9001']
+    volumes: ['objects:/data']
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  bucket:
+    image: quay.io/minio/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >
+        mc alias set store http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mc mb --ignore-existing store/heavyops-evidence &&
+        mc anonymous set none store/heavyops-evidence
+
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes: ['clamav:/var/lib/clamav']
+
+  migrate:
+    <<: *api
+    restart: 'no'
+    command: ['node', 'dist/migrate.js']
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      MIGRATE_DATABASE_URL: postgres://heavyops_owner:${POSTGRES_PASSWORD}@postgres:5432/heavyops
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+
+  api:
+    <<: *api
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      bucket: { condition: service_completed_successfully }
+    ports: ['127.0.0.1:8787:8787']
+    environment:
+      NODE_ENV: development
+      COOKIE_SECURE: 'false'
+      DATABASE_URL: postgres://heavyops_app:${APP_DB_PASSWORD}@postgres:5432/heavyops
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_SECRET_PREVIOUS: ${JWT_SECRET_PREVIOUS:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      STORAGE: s3
+      S3_BUCKET: heavyops-evidence
+      S3_REGION: us-east-1
+      # The browser uploads to the first address. The API reads from the second.
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://localhost:9000}
+      S3_INTERNAL_ENDPOINT: http://minio:9000
+      S3_FORCE_PATH_STYLE: 'true'
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AV_SCANNER: clamav
+      CLAMAV_HOST: clamav
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      XAI_MODEL_FAST: ${XAI_MODEL_FAST:-}
+      XAI_MODEL_REASONING: ${XAI_MODEL_REASONING:-}
+      STT_PROVIDER: ${STT_PROVIDER:-}
+      WHISPER_BASE_URL: ${WHISPER_BASE_URL:-}
+      WHISPER_API_KEY: ${WHISPER_API_KEY:-}
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      WEATHER_BASE_URL: ${WEATHER_BASE_URL:-}
+      WEATHER_API_KEY: ${WEATHER_API_KEY:-}
+      DEFAULT_DAILY_CAP_USD: ${DEFAULT_DAILY_CAP_USD:-}
+      DEFAULT_MONTHLY_CAP_USD: ${DEFAULT_MONTHLY_CAP_USD:-}
+      RATE_LIMIT_AI_PER_MIN: ${RATE_LIMIT_AI_PER_MIN:-}
+
+  seed:
+    <<: *api
+    profiles: [seed]
+    restart: 'no'
+    command: ['node', 'dist/seed.js']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      NODE_ENV: development
+      MIGRATE_DATABASE_URL: postgres://heavyops_owner:${POSTGRES_PASSWORD}@postgres:5432/heavyops
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
+
+volumes:
+  pgdata:
+  objects:
+  clamav:

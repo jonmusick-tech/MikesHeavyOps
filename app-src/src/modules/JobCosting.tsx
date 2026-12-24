@@ -8,7 +8,9 @@ import { Button, EmptyState, Field, Flag, Kpi, PageHeader, Panel, PrintBanner, S
 import type { JobStatus } from '../types'
 
 export function JobCosting() {
-  const { state, dispatch, job } = useStore()
+  const { state, dispatch, job, can } = useStore()
+  const showMargin = can('see.margin')
+  const canEdit = can('do.jobs')
   const [code, setCode] = useState('')
   const [description, setDescription] = useState('')
   const [unit, setUnit] = useState('CY')
@@ -63,23 +65,27 @@ export function JobCosting() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <PageHeader title="Job Costing Dashboard" subtitle={`${job.number} · ${job.name}`} />
         <div className="no-print flex flex-wrap gap-2">
-          <Button tone="amber" onClick={createJob}>
-            New Job
-          </Button>
+          {canEdit ? (
+            <Button tone="amber" onClick={createJob}>
+              New Job
+            </Button>
+          ) : null}
           <Button onClick={() => exportJobCostCsv(state, job)}>Export Job Cost CSV</Button>
           <Button onClick={() => window.print()}>Print / PDF Job Cost Report</Button>
-          <Button
-            onClick={() => {
-              if (confirm(`Delete job ${job.number}?`)) dispatch({ type: 'deleteJob', id: job.id })
-            }}
-          >
-            Delete Job
-          </Button>
+          {canEdit ? (
+            <Button
+              onClick={() => {
+                if (confirm(`Delete job ${job.number}?`)) dispatch({ type: 'deleteJob', id: job.id })
+              }}
+            >
+              Delete Job
+            </Button>
+          ) : null}
         </div>
       </div>
 
       <Panel title="Job Header">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <fieldset disabled={!canEdit} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Job Number">
             <TextInput value={job.number} onChange={(e) => dispatch({ type: 'updateJob', id: job.id, patch: { number: e.target.value } })} />
           </Field>
@@ -92,13 +98,15 @@ export function JobCosting() {
           <Field label="Location">
             <TextInput value={job.location} onChange={(e) => dispatch({ type: 'updateJob', id: job.id, patch: { location: e.target.value } })} />
           </Field>
-          <Field label="Contract Value">
-            <TextInput
-              className="tabular"
-              value={job.contractValue}
-              onChange={(e) => dispatch({ type: 'updateJob', id: job.id, patch: { contractValue: parseNum(e.target.value) } })}
-            />
-          </Field>
+          {showMargin ? (
+            <Field label="Contract Value">
+              <TextInput
+                className="tabular"
+                value={job.contractValue}
+                onChange={(e) => dispatch({ type: 'updateJob', id: job.id, patch: { contractValue: parseNum(e.target.value) } })}
+              />
+            </Field>
+          ) : null}
           <Field label="Start Date">
             <TextInput type="date" value={job.startDate} onChange={(e) => dispatch({ type: 'updateJob', id: job.id, patch: { startDate: e.target.value } })} />
           </Field>
@@ -108,11 +116,11 @@ export function JobCosting() {
               <option>Closeout</option>
             </Select>
           </Field>
-        </div>
+        </fieldset>
       </Panel>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <Kpi label="Contract" value={money(job.contractValue)} hint={`Revised ${money(job.contractValue + approved)}`} />
+        {showMargin ? <Kpi label="Contract" value={money(job.contractValue)} hint={`Revised ${money(job.contractValue + approved)}`} /> : null}
         <Kpi label="% Complete" value={pct(rollup.pctComplete * 100)} hint="Earned value / budget" />
         <Kpi label="Actual Cost" value={money(rollup.actual)} hint={`${cards.length} timecards posted`} />
         <Kpi
@@ -120,12 +128,9 @@ export function JobCosting() {
           value={money(rollup.projected)}
           tone={rollup.projected > rollup.budget * 1.03 ? 'bad' : rollup.projected > rollup.budget ? 'warn' : 'good'}
         />
-        <Kpi
-          label="Profit Variance"
-          value={money(rollup.profitVariance)}
-          hint="Contract − projected cost"
-          tone={rollup.profitVariance < 0 ? 'bad' : 'good'}
-        />
+        {showMargin ? (
+          <Kpi label="Profit Variance" value={money(rollup.profitVariance)} hint="Contract − projected cost" tone={rollup.profitVariance < 0 ? 'bad' : 'good'} />
+        ) : null}
       </div>
 
       <div className="grid gap-3 xl:grid-cols-2">
@@ -155,7 +160,7 @@ export function JobCosting() {
         </Panel>
       </div>
 
-      <Panel title="Add Cost Code">
+      {canEdit ? <Panel title="Add Cost Code">
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Code">
             <TextInput value={code} onChange={(e) => setCode(e.target.value)} />
@@ -218,9 +223,10 @@ export function JobCosting() {
             Add Cost Code
           </Button>
         </div>
-      </Panel>
+      </Panel> : null}
 
       <Panel title="Cost Code Performance">
+        <fieldset disabled={!canEdit}>
         <ScrollTable>
           <table className="data min-w-[1200px]">
             <thead>
@@ -241,7 +247,7 @@ export function JobCosting() {
             <tbody>
               {job.costCodes.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-6 text-center text-sm text-[#5c6b78]">
+                  <td colSpan={11} className="py-6 text-center text-sm text-[#526170]">
                     No cost codes yet. Add a code above to start tracking budget vs actual.
                   </td>
                 </tr>
@@ -299,7 +305,8 @@ export function JobCosting() {
             </tbody>
           </table>
         </ScrollTable>
-        <div className="mt-2 text-[11px] text-[#5c6b78]">Installed qty to date: {num(rollup.qtyDone, 1)}. Cost variance {money(rollup.variance)}.</div>
+        </fieldset>
+        <div className="mt-2 text-[11px] text-[#526170]">Installed qty to date: {num(rollup.qtyDone, 1)}. Cost variance {money(rollup.variance)}.</div>
       </Panel>
     </div>
   )

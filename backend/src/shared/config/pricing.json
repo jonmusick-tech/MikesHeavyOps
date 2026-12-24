@@ -1,0 +1,41 @@
+{
+  "verifiedOn": "2026-12-24",
+  "note": "List prices in USD. Re-check before quoting a client. Volume discounts and regional surcharges are not included.",
+  "llm": {
+    "fast": {
+      "provider": "xai",
+      "model": "grok-4.3",
+      "inputPerM": 1.25,
+      "cachedPerM": 0.2,
+      "outputPerM": 2.5,
+      "source": "https://docs.x.ai/developers/pricing"
+    },
+    "reasoning": {
+      "provider": "xai",
+      "model": "grok-4.7",
+      "inputPerM": 2.0,
+      "cachedPerM": 0.5,
+      "outputPerM": 6.0,
+      "source": "https://docs.x.ai/developers/pricing"
+    }
+  },
+  "stt": {
+    "provider": "xai",
+    "model": "grok-voice-transcribe-2.0",
+    "perAudioHour": 0.1,
+    "perStreamingHour": 0.2,
+    "source": "https://docs.x.ai/developers/pricing"
+  },
+  "sms": {
+    "provider": "twilio",
+    "perSegment": 0.0083,
+    "carrierFee": 0.0045,
+    "source": "https://www.twilio.com/en-us/sms/pricing/us"
+  },
+  "storage": {
+    "provider": "s3",
+    "perGbMonth": 0.023,
+    "egressPerGb": 0.09,
+    "source": "Assumed AWS S3 Standard list price, not re-checked"
+  }
+}

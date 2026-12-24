@@ -19,7 +19,7 @@ export function ProductionHistory() {
     <div className="space-y-3">
       <div>
         <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Production History</h1>
-        <p className="text-sm text-[#5c6b78]">Compare the HeavyBid estimated crew and production rate against actual foreman time cards.</p>
+        <p className="text-sm text-[#526170]">Compare the HeavyBid estimated crew and production rate against actual foreman time cards.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {job.costCodes.map((item) => (
@@ -28,7 +28,7 @@ export function ProductionHistory() {
             type="button"
             onClick={() => setCodeId(item.id)}
             className={`rounded border px-2 py-1 text-[12px] ${
-              item.id === code?.id ? 'border-[#0b1c2c] bg-[#0b1c2c] text-white' : 'border-[#d7d0c3] bg-white'
+              item.id === code?.id ? 'border-[#0b1c2c] bg-[#0b1c2c] text-white' : 'border-[#cbd3db] bg-white'
             }`}
           >
             {item.code} {item.description}
@@ -50,19 +50,19 @@ export function ProductionHistory() {
           <Panel title={`${code.code} ${code.description}`} actions={<Flag flag={row.flag} />}>
             <div className="mb-3 grid gap-2 text-sm sm:grid-cols-3">
               <div>
-                <div className="text-[11px] uppercase text-[#5c6b78]">HeavyBid estimate</div>
+                <div className="text-[11px] uppercase text-[#526170]">HeavyBid estimate</div>
                 <div>
                   Crew {code.estCrew} · {num(code.budgetManhours, 1)} MH · {money(code.budgetCost)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] uppercase text-[#5c6b78]">Field actuals</div>
+                <div className="text-[11px] uppercase text-[#526170]">Field actuals</div>
                 <div>
                   {num(row.laborHrs, 1)} MH · {num(row.equipHrs, 1)} EH · {money(row.actualCost)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] uppercase text-[#5c6b78]">Projected at completion</div>
+                <div className="text-[11px] uppercase text-[#526170]">Projected at completion</div>
                 <div>{money(row.projectedCost)}</div>
               </div>
             </div>
@@ -82,7 +82,7 @@ export function ProductionHistory() {
                 <tbody>
                   {history.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-6 text-center text-sm text-[#5c6b78]">
+                      <td colSpan={7} className="py-6 text-center text-sm text-[#526170]">
                         No posted time-card lines for this cost code yet.
                       </td>
                     </tr>

@@ -223,7 +223,7 @@ function CostRow({ label, value, hours }: { label: string; value: number; hours?
 function Read({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-[#5c6b78]">{label}</div>
+      <div className="text-[10px] font-semibold uppercase tracking-wide text-[#526170]">{label}</div>
       <div className="tabular font-semibold">{value}</div>
     </div>
   )
@@ -232,7 +232,7 @@ function Read({ label, value }: { label: string; value: string }) {
 function Slider({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
   return (
     <label className="block">
-      <div className="mb-1 flex justify-between text-[11px] font-semibold uppercase tracking-wide text-[#5c6b78]">
+      <div className="mb-1 flex justify-between text-[11px] font-semibold uppercase tracking-wide text-[#526170]">
         <span>{label}</span>
         <span className="tabular">{pct(value)}</span>
       </div>

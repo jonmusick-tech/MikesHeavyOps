@@ -1,0 +1,77 @@
+name: Backend
+
+# Checks only. Nothing here deploys, and GitHub Pages is not involved.
+on:
+  pull_request:
+    paths: ['backend/**', 'app-src/src/**', '.github/workflows/backend-ci.yml']
+  push:
+    branches: [main]
+    paths: ['backend/**', 'app-src/src/**']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Shared files match the web app
+        run: npm run sync:check
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+
+  postgres:
+    name: Tests on real Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          # A throwaway database that exists for this job only.
+          POSTGRES_PASSWORD: ci-throwaway
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci-throwaway@127.0.0.1:5432/postgres
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Image builds and the compose file is valid
+        run: |
+          docker build -t heavyops-api .
+          cp .env.example .env
+          sed -i -E 's/^(POSTGRES_PASSWORD|APP_DB_PASSWORD|MINIO_ROOT_USER|MINIO_ROOT_PASSWORD|JWT_SECRET)=$/\1=ci-only-placeholder/' .env
+          docker compose config --quiet
