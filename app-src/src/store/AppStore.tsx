@@ -783,6 +783,7 @@ export interface RemoteStore {
   initial: AppState
   onState: (state: AppState) => void
   onAction: (action: StoreAction) => void
+  attach: (send: (action: StoreAction) => void) => () => void
 }
 
 /** Whole-workspace writes and role changes belong to the server when there is one. */
@@ -835,6 +836,8 @@ export function AppStoreProvider({ tenantId, remote, children }: { tenantId: str
     },
     [tenantId, remote],
   )
+
+  useEffect(() => remote?.attach((action) => send({ action, at: new Date().toISOString(), tenantId })), [remote, tenantId])
 
   const value = useMemo<StoreValue>(() => {
     const estimate = state.estimates.find((row) => row.id === state.activeEstimateId) ?? state.estimates[0]

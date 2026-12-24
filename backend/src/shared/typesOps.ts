@@ -552,6 +552,13 @@ export interface EconomicsInputs {
   savingsPct: number
 }
 
+/** One record from the server, ready to fold into the workspace. Null means it is gone or no longer visible. */
+export interface RemoteRow {
+  collection: string
+  id: string
+  value: (Record<string, unknown> & { id: string }) | null
+}
+
 export interface OpsState {
   shifts: Shift[]
   locationPolicy: LocationPolicy

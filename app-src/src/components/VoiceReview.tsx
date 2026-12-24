@@ -61,7 +61,8 @@ function RawText({ record }: { record: VoiceRecord }) {
 }
 
 export function VoiceReview({ record, spanish }: { record: VoiceRecord; spanish?: boolean }) {
-  const { state, dispatch } = useStore()
+  const { state, dispatch, can } = useStore()
+  const showMoney = can('see.margin')
   const [tab, setTab] = useState<'raw' | 'en' | 'es'>('raw')
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState<FieldValues>({})
@@ -185,7 +186,7 @@ export function VoiceReview({ record, spanish }: { record: VoiceRecord; spanish?
                 </div>
                 {isEditing ? (
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    {FIELD_INPUTS[field.kind].map((input) => (
+                    {FIELD_INPUTS[field.kind].filter((input) => showMoney || !/amount|contractValue|hourlyRate/.test(input.key)).map((input) => (
                       <label key={input.key} className={input.key === 'note' || input.key === 'title' ? 'sm:col-span-2' : ''}>
                         <span className="mb-1 block text-[12px] font-semibold text-muted">{input.label}</span>
                         <FieldEditor input={input} value={draft[input.key] ?? ''} onChange={(value) => setDraft({ ...draft, [input.key]: value })} />
@@ -193,7 +194,7 @@ export function VoiceReview({ record, spanish }: { record: VoiceRecord; spanish?
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-1.5 text-[14px] font-medium">{field.kind === 'diary' ? (spanish ? record.pairedSpanish : String(values.note)) : (spanish ? summarizeEs : summarize)(field.kind, values, state)}</p>
+                  <p className="mt-1.5 text-[14px] font-medium">{field.kind === 'change-order' && !showMoney && !spanish ? summarize(field.kind, values, state).replace(/, about \$.*$/, '. The office prices it.') : field.kind === 'diary' ? (spanish ? record.pairedSpanish : String(values.note)) : (spanish ? summarizeEs : summarize)(field.kind, values, state)}</p>
                 )}
                 {!decision ? (
                   <div className="mt-2.5 flex flex-wrap gap-2">

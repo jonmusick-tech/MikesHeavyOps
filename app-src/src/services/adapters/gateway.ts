@@ -9,7 +9,7 @@ import type { Forecast } from '../../lib/opt/weather'
 import { readBlob } from '../../lib/evidence'
 import type { DistillResult } from '../../lib/voice/distill'
 import type { UserRole } from '../../types'
-import type { Briefing, FieldValues, GeoStamp, HarnessConfig, HarnessVersion, ModelTier, Shift, SpendCaps, UsageKind } from '../../typesOps'
+import type { Briefing, GeoStamp, HarnessConfig, HarnessVersion, ModelTier, Shift, SpendCaps, UsageKind } from '../../typesOps'
 import type { Adapters, FleetSnapshot } from './types'
 
 export interface SessionUser {
@@ -113,9 +113,10 @@ export class Gateway {
     return this.keep(await this.call('POST', '/auth/login', { tenant, email, password }))
   }
 
-  /** Several requests can fail at once on an expired token. They share one refresh, because a reused refresh token ends the session. */
+  /** A reused refresh token ends the session, so requests share one refresh and browser tabs take turns. */
   refresh(): Promise<SessionUser | null> {
-    this.refreshing ??= this.call<{ accessToken: string; user: SessionUser }>('POST', '/auth/refresh', {})
+    const renew = () => this.call<{ accessToken: string; user: SessionUser }>('POST', '/auth/refresh', {})
+    this.refreshing ??= (navigator.locks ? navigator.locks.request('heavyops-refresh', renew) : renew())
       .then((session) => this.keep(session))
       .catch(() => null)
       .finally(() => {
@@ -130,9 +131,8 @@ export class Gateway {
     this.onSignedOut()
   }
 
-  workspace = () => this.call<{ version: number; records: WorkspaceRecord[]; masked: string[] }>('GET', '/workspace')
+  workspace = (since = 0) => this.call<{ version: number; full: boolean; records: WorkspaceRecord[]; masked: string[] }>('GET', `/workspace?since=${since}`)
   changes = (changes: RecordChange[]) => this.call<ChangeResult>('POST', '/workspace/changes', { changes })
-  approve = (voiceId: string, fieldId: string, status: string, values: FieldValues) => this.call('POST', '/approvals', { voiceId, fieldId, status, values })
   harnesses = () => this.call<{ harnesses: HarnessConfig[] }>('GET', '/harnesses')
   saveHarness = (config: HarnessConfig, note: string) => this.call<HarnessVersion>('PUT', `/harnesses/${config.id}`, { config, note })
   saveCaps = (caps: SpendCaps) => this.call<SpendCaps>('PUT', '/usage/caps', caps)
@@ -146,6 +146,14 @@ interface Transcript {
   language: string
   words: { text: string; confidence: number | null }[]
   audioSeconds: number
+  /** Set when the server could not transcribe. The text is then empty and the worker types the note. */
+  reason?: 'not_configured' | 'spend_cap' | 'provider'
+}
+
+const NO_TRANSCRIPT = {
+  not_configured: 'Voice transcription is not set up on this server yet. Type the note below.',
+  spend_cap: 'The voice budget for today is used up. Type the note below and it will still be sorted.',
+  provider: 'The transcription service is not answering. Type the note below.',
 }
 
 /** The same adapter set the demo uses, answered by the server. GPS stays simulated until a telematics provider is connected. */
@@ -180,7 +188,8 @@ export function gatewayAdapters(gateway: Gateway, local: Adapters): Adapters {
                 .call<Transcript>('POST', '/speech/transcribe', form)
                 .then((result) => {
                   const scores = result.words.flatMap((row) => (row.confidence === null ? [] : [row.confidence]))
-                  if (result.text.trim()) handlers.onFinal(result.text, scores.length ? scores.reduce((sum, row) => sum + row, 0) / scores.length : 0.85)
+                  if (result.reason) handlers.onError(NO_TRANSCRIPT[result.reason])
+                  else if (result.text.trim()) handlers.onFinal(result.text, scores.length ? scores.reduce((sum, row) => sum + row, 0) / scores.length : 0.85)
                   else handlers.onError('No words were heard. Move closer to the phone and try again.')
                 })
                 .catch((error: unknown) => handlers.onError(error instanceof Error ? error.message : 'Transcription failed. Type the note below.'))

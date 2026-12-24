@@ -47,6 +47,7 @@ import type {
   OptimizerInputs,
   QualityFlag,
   ReadinessGate,
+  RemoteRow,
   SavingsEntry,
   Shift,
   SpendCaps,
@@ -163,3 +164,4 @@ export type StoreAction =
   | { type: 'breadcrumb'; id: string; point: GeoStamp }
   | { type: 'setLocationPolicy'; policy: LocationPolicy }
   | { type: 'setSite'; lat: number; lon: number }
+  | { type: 'mergeRemote'; rows: RemoteRow[] }

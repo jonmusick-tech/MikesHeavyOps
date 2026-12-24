@@ -230,6 +230,7 @@ export const ACTION_CAPS: Partial<Record<StoreAction['type'], Capability[]>> = {
   patchTask: SCHEDULE,
   deleteTask: SCHEDULE,
   setTaskStatus: ['do.ownWork'],
+  addGate: SCHEDULE,
   patchGate: SCHEDULE,
   patchTicket: FLEET,
   addNotices: SCHEDULE,

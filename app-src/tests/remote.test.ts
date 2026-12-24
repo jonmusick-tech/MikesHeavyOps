@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSeedState } from '../src/data/seed'
 import type { WorkspaceRecord } from '../src/services/adapters/gateway'
-import { diffStates, stateFromRecords } from '../src/services/remoteStore'
+import { applyRecords, diffStates, isArrival, stateFromRecords, toRows } from '../src/services/remoteStore'
 
 const state = createSeedState()
 const user = { id: 'u1', name: 'A', role: 'Site Boss' as const, tenantId: 't', tenantName: 'T', employeeId: 'emp-marisol' }
@@ -34,5 +34,35 @@ describe('record sync', () => {
     expect(back.jobs[0].contractValue).toBe(0)
     expect(back.jobs[0].costCodes[0].budgetCost).toBe(0)
     expect(back.rateBook.laborClasses[0].baseRate).toBe(0)
+  })
+  it('folds in other people’s changes without sending them back', () => {
+    const lateral = state.tasks.find((row) => row.id === 'tk-lat5')!
+    const rows = toRows([
+      { collection: 'tasks', id: 'tk-lat5', value: { ...lateral, delayHrs: 4 }, version: 2, deleted: false },
+      { collection: 'tasks', id: 'tk-new', value: { ...lateral, id: 'tk-new' }, version: 3, deleted: false },
+      { collection: 'savings', id: 'sv-1', value: null, version: 4, deleted: true },
+      { collection: 'settings', id: 'company', value: { ...state.company, name: 'Renamed Co' }, version: 5, deleted: false },
+    ] as WorkspaceRecord[])
+    const shown = applyRecords(state, rows)
+    expect(shown.tasks.find((row) => row.id === 'tk-lat5')?.delayHrs).toBe(4)
+    expect(shown.tasks.at(-1)?.id).toBe('tk-new')
+    expect(shown.savings.some((row) => row.id === 'sv-1')).toBe(false)
+    expect(shown.company.name).toBe('Renamed Co')
+    const arrivals = new Map(rows.map((row) => [`${row.collection}/${row.id}`, row]))
+    const echoed = (next: typeof state) => diffStates(state, next).filter((row) => !isArrival(row, arrivals.get(`${row.collection}/${row.id}`))).map((row) => row.id)
+    expect(echoed(shown)).toEqual([])
+    const edited = { ...shown, company: { ...shown.company, city: 'Mesa' }, tasks: shown.tasks.map((row) => (row.id === 'tk-lat5' ? { ...row, delayHrs: 6 } : row)) }
+    expect(echoed(edited)).toEqual(['tk-lat5', 'company'])
+  })
+  it('signs notes as the person signed in, and leaves hidden amounts in voice records alone', () => {
+    const [first, ...rest] = state.users
+    const me = rest.find((row) => row.role === first.role) ?? { ...first, id: 'usr-me', name: 'Me' }
+    const record = { id: 'vx-1', distilledFields: [{ id: 'f1', kind: 'change-order', values: { amount: null } }], decisions: [] }
+    const back = stateFromRecords(
+      [first, me].map((value): WorkspaceRecord => ({ collection: 'users', id: value.id, value, version: 1, deleted: false })).concat({ collection: 'voiceLog', id: 'vx-1', value: record, version: 1, deleted: false }),
+      { ...user, id: me.id },
+    )
+    expect(back.users[0].id).toBe(me.id)
+    expect(back.voiceLog[0].distilledFields[0].values.amount).toBeNull()
   })
 })

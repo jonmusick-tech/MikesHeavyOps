@@ -1,5 +1,6 @@
 import type { AppState } from '../types'
 import { defaultRbac } from '../lib/rbac'
+import { applyRecords } from '../services/remoteStore'
 import type { StoreAction } from './actions'
 
 /** v2 slice. Returns null when the action belongs to the original reducer. */
@@ -49,6 +50,8 @@ export function opsReducer(state: AppState, action: StoreAction): AppState | nul
       return { ...state, savings: state.savings.filter((row) => row.id !== action.id) }
     case 'setOptimizer':
       return { ...state, optimizer: { ...state.optimizer, ...action.patch } }
+    case 'mergeRemote':
+      return applyRecords(state, action.rows)
     case 'setSite':
       return { ...state, company: { ...state.company, lat: action.lat, lon: action.lon } }
     case 'signJsa':

@@ -14,6 +14,8 @@ npm run publish:pages  # build, then replace the GitHub Pages files at the repos
 
 `npm run verify` needs Chrome. Set `CHROME_PATH` if it is not in a usual place. Add `-- --shots <dir>` for screenshots or `-- --video <dir>` for recordings.
 
+`scripts/verify-api.mjs` runs the same app against a live backend with several people signed in. Its header has the steps.
+
 ## Two modes, one build switch
 
 | | `VITE_API_BASE_URL` empty | `VITE_API_BASE_URL` set |
