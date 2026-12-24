@@ -29,11 +29,36 @@ import type {
   UserRole,
   WorkOrder,
 } from '../types'
+import type {
+  Attachment,
+  Briefing,
+  Capability,
+  CrewNotice,
+  CrewTask,
+  EconomicsInputs,
+  FlagResolution,
+  FlagStatus,
+  HarnessConfig,
+  GeoStamp,
+  HaulTicket,
+  Lang,
+  LocationPolicy,
+  OptimizerInputs,
+  QualityFlag,
+  ReadinessGate,
+  SavingsEntry,
+  Shift,
+  SpendCaps,
+  TaskStatus,
+  UsageEvent,
+  VoiceDecision,
+  VoiceRecord,
+} from '../typesOps'
 
 export type StoreAction =
   | { type: 'reset' }
   | { type: 'blank' }
-  | { type: 'hydrate'; state: AppState }
+  | { type: 'hydrate'; state: AppState; source?: string }
   | { type: 'updateCompany'; patch: Partial<CompanySettings> }
   | { type: 'selectEstimate'; id: string }
   | { type: 'selectJob'; id: string }
@@ -102,3 +127,38 @@ export type StoreAction =
   | { type: 'setPreviewRole'; role: UserRole }
   | { type: 'setModuleEnabled'; moduleId: string; enabled: boolean }
   | { type: 'updateAi'; patch: Partial<AiSettings> }
+  | { type: 'saveTask'; task: CrewTask }
+  | { type: 'patchTask'; id: string; patch: Partial<CrewTask>; reason?: string }
+  | { type: 'setTaskStatus'; id: string; status: TaskStatus; at: string }
+  | { type: 'deleteTask'; id: string }
+  | { type: 'addGate'; gate: ReadinessGate }
+  | { type: 'patchGate'; id: string; patch: Partial<ReadinessGate> }
+  | { type: 'patchTicket'; id: string; patch: Partial<HaulTicket> }
+  | { type: 'appendVoice'; record: VoiceRecord }
+  | { type: 'resolveVoice'; recordId: string; resolution: FlagResolution }
+  | { type: 'decideVoice'; recordId: string; decision: VoiceDecision }
+  | { type: 'addNotices'; notices: CrewNotice[] }
+  | { type: 'bankSavings'; entry: SavingsEntry }
+  | { type: 'removeSavings'; id: string }
+  | { type: 'setOptimizer'; patch: Partial<OptimizerInputs> }
+  | { type: 'signJsa'; key: string; at: string }
+  | { type: 'setActing'; employeeId: string }
+  | { type: 'setWorkerLang'; lang: Lang }
+  | { type: 'setRbac'; role: UserRole; capability: Capability; allowed: boolean }
+  | { type: 'resetRbac' }
+  | { type: 'ackSync'; seq: number }
+  | { type: 'raiseFlag'; flag: QualityFlag }
+  | { type: 'moveFlag'; id: string; status: FlagStatus; by: string; note: string; at: string }
+  | { type: 'linkFlag'; id: string; patch: Partial<Pick<QualityFlag, 'taskRef' | 'changeOrderRef'>> }
+  | { type: 'addAttachment'; attachment: Attachment }
+  | { type: 'linkAttachment'; id: string; links: Attachment['links'] }
+  | { type: 'saveHarness'; config: HarnessConfig; note: string; by: string; at: string }
+  | { type: 'addBriefing'; briefing: Briefing }
+  | { type: 'meter'; events: UsageEvent[] }
+  | { type: 'setSpendCaps'; caps: SpendCaps }
+  | { type: 'setEconomics'; patch: Partial<EconomicsInputs> }
+  | { type: 'clockIn'; shift: Shift }
+  | { type: 'clockOut'; id: string; at: string; geo: GeoStamp | null }
+  | { type: 'breadcrumb'; id: string; point: GeoStamp }
+  | { type: 'setLocationPolicy'; policy: LocationPolicy }
+  | { type: 'setSite'; lat: number; lon: number }

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useReducer, type ReactNode } from 'react'
-import { createBlankState, createSeedState } from '../data/seed'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import { createBlankState } from '../data/seed'
+import { appendAudit, describeAction, shouldCoalesce } from '../lib/audit'
 import {
   costCodeFromBidItem,
   crewHoursFromProd,
@@ -9,10 +10,16 @@ import {
   scaleCrewResources,
 } from '../lib/calc'
 import { todayIso, uid, weekdayLabel } from '../lib/format'
-import { loadState, persistState } from '../lib/migrate'
+import { loadTenant, saveTenant, seedTenant } from '../lib/platform'
+import { reporterOf } from '../lib/flags'
+import { geoRule } from '../lib/location'
+import { ACTION_CAPS, roleCan } from '../lib/rbac'
+import { toast } from '../lib/toast'
 import type { Activity, AppState, BidItem, Estimate, Job, Resource, ResourceKind } from '../types'
+import type { Capability } from '../typesOps'
 import type { StoreAction } from './actions'
-import { StoreContext, type StoreValue } from './context'
+import { StoreContext, usePlatform, type StoreValue } from './context'
+import { keepEvidence, opsReducer } from './opsReducer'
 
 function mapEstimate(state: AppState, estimateId: string, fn: (estimate: Estimate) => Estimate): AppState {
   return {
@@ -161,14 +168,16 @@ function nextSelection(state: AppState): Pick<AppState, 'activeEstimateId' | 'ac
   }
 }
 
-function reducer(state: AppState, action: StoreAction): AppState {
+function reducer(state: AppState, action: StoreAction, tenantId: string): AppState {
+  const ops = opsReducer(state, action)
+  if (ops) return ops
   switch (action.type) {
     case 'reset':
-      return createSeedState()
+      return keepEvidence(state, { ...seedTenant(tenantId), previewRole: state.previewRole })
     case 'blank':
-      return createBlankState()
+      return keepEvidence(state, { ...createBlankState(), previewRole: state.previewRole })
     case 'hydrate':
-      return action.state
+      return keepEvidence(state, action.state)
     case 'updateCompany':
       return { ...state, company: { ...state.company, ...action.patch } }
     case 'selectEstimate': {
@@ -730,18 +739,108 @@ function reducer(state: AppState, action: StoreAction): AppState {
   }
 }
 
-export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, loadState)
+interface Envelope {
+  action: StoreAction
+  at: string
+  tenantId: string
+}
+
+/** Every write goes through here, so nothing can change a record without leaving an audit entry. */
+function auditedReducer(state: AppState, { action, at, tenantId }: Envelope): AppState {
+  const next = reducer(state, action, tenantId)
+  if (next === state) return state
+  const summary = describeAction(action, state)
+  if (!summary || shouldCoalesce(next.audit, action.type, summary, at)) return next
+  const actor = state.previewRole === 'Day Worker' ? state.rateBook.employees.find((row) => row.id === state.actingEmployeeId)?.name : state.users.find((row) => row.role === state.previewRole && row.active)?.name
+  return { ...next, audit: appendAudit(next.audit, { at, actor: actor ?? state.previewRole, role: state.previewRole, type: action.type, summary }) }
+}
+
+/** Unit code that must not be dispatched, when an action would send a tagged-out machine to work. */
+function lockedUnit(state: AppState, action: StoreAction): string | null {
+  const ids =
+    action.type === 'saveDispatch' && action.assignment.kind === 'equipment'
+      ? [action.assignment.resourceId]
+      : action.type === 'patchTask' && action.patch.equipmentIds
+        ? action.patch.equipmentIds.filter((id) => !state.tasks.find((row) => row.id === action.id)?.equipmentIds.includes(id))
+        : action.type === 'saveTask' && !state.tasks.some((row) => row.id === action.task.id)
+          ? action.task.equipmentIds
+          : []
+  return state.equipment.find((row) => ids.includes(row.id) && (row.status === 'Down' || row.status === 'Retired'))?.code ?? null
+}
+
+/** Drops a person's location from a write unless they are on the clock and policy allows it, whatever the caller sent. */
+function scrubLocation(state: AppState, action: StoreAction): StoreAction {
+  const held = action.type === 'raiseFlag' ? action.flag.geo : action.type === 'addAttachment' ? action.attachment.geo : action.type === 'appendVoice' ? action.record.geo : null
+  if (!held || geoRule(state, reporterOf(state).id).ok) return action
+  if (action.type === 'raiseFlag') return { ...action, flag: { ...action.flag, geo: null } }
+  if (action.type === 'addAttachment') return { ...action, attachment: { ...action.attachment, geo: null } }
+  if (action.type === 'appendVoice') return { ...action, record: { ...action.record, geo: null } }
+  return action
+}
+
+/** How a hosted workspace replaces browser storage. The demo passes nothing. */
+export interface RemoteStore {
+  initial: AppState
+  onState: (state: AppState) => void
+  onAction: (action: StoreAction) => void
+}
+
+/** Whole-workspace writes and role changes belong to the server when there is one. */
+const LOCAL_ONLY = new Set<StoreAction['type']>(['setPreviewRole', 'reset', 'blank', 'hydrate'])
+
+export function AppStoreProvider({ tenantId, remote, children }: { tenantId: string; remote?: RemoteStore; children: ReactNode }) {
+  const { tenant, updateMeta } = usePlatform()
+  const [state, send] = useReducer(auditedReducer, tenantId, (id) => remote?.initial ?? loadTenant(id))
+  const [saveFailed, setSaveFailed] = useState(false)
+  const stateRef = useRef(state)
 
   useEffect(() => {
-    persistState(state)
-  }, [state])
+    stateRef.current = state
+    if (remote) {
+      remote.onState(state)
+      return
+    }
+    const ok = saveTenant(tenantId, state)
+    setSaveFailed((prev) => (prev === !ok ? prev : !ok))
+  }, [state, tenantId, remote])
+
+  const { name, city, accent, initials } = state.company
+  useEffect(() => {
+    if (tenant.id === tenantId && (tenant.name !== name || tenant.city !== city || tenant.accent !== accent || tenant.initials !== initials)) {
+      updateMeta(tenantId, { name, city, accent, initials })
+    }
+  }, [tenant, tenantId, name, city, accent, initials, updateMeta])
+
+  const dispatch = useCallback(
+    (action: StoreAction): boolean => {
+      const current = stateRef.current
+      if (remote && LOCAL_ONLY.has(action.type)) {
+        if (action.type !== 'setPreviewRole') toast('Backups and resets run on the server for a hosted workspace.', 'warn')
+        return false
+      }
+      const caps = ACTION_CAPS[action.type]
+      if (caps && !caps.some((cap) => roleCan(current, current.previewRole, cap))) {
+        toast(`The ${current.previewRole} role cannot make that change.`, 'bad')
+        return false
+      }
+      const locked = lockedUnit(current, action)
+      if (locked) {
+        toast(`${locked} is tagged out. Close its work order before dispatching it.`, 'bad')
+        return false
+      }
+      const clean = scrubLocation(current, action)
+      send({ action: clean, at: new Date().toISOString(), tenantId })
+      remote?.onAction(clean)
+      return true
+    },
+    [tenantId, remote],
+  )
 
   const value = useMemo<StoreValue>(() => {
     const estimate = state.estimates.find((row) => row.id === state.activeEstimateId) ?? state.estimates[0]
     const job = state.jobs.find((row) => row.id === state.activeJobId) ?? state.jobs[0]
-    return { state, dispatch, estimate, job }
-  }, [state])
+    return { state, dispatch, can: (cap: Capability) => roleCan(state, state.previewRole, cap), estimate, job, saveFailed }
+  }, [state, dispatch, saveFailed])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
