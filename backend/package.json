@@ -16,6 +16,7 @@
     "start": "node dist/server.js",
     "migrate": "tsx src/cli/migrate.ts",
     "seed": "tsx src/cli/seed.ts",
+    "tenant:create": "tsx src/cli/tenant.ts",
     "job:briefings": "tsx src/cli/briefings.ts",
     "user:password": "tsx src/cli/password.ts",
     "verify:rls": "tsx src/cli/verify-rls.ts",

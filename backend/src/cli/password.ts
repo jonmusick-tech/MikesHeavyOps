@@ -1,15 +1,11 @@
 import { hashPassword, MIN_PASSWORD } from '../auth/passwords'
-import { run, withOwner } from './owner'
+import { readPassword, run, withOwner } from './owner'
 
-/** Sets a password for an existing user and ends their sessions. The password is read from stdin, so it stays out of shell history and the process list. */
+/** Sets a password for an existing user and ends their sessions. */
 run(async () => {
   const [tenant, email] = process.argv.slice(2)
   if (!tenant || !email) throw new Error('Usage: npm run user:password -- <tenant> <email>   (type or pipe the password)')
-  if (process.stdin.isTTY) console.error('Password, then Enter and Ctrl-D:')
-  let password = ''
-  for await (const chunk of process.stdin) password += chunk
-  password = password.replace(/\r?\n$/, '')
-  if (password.length < MIN_PASSWORD || password.length > 200) throw new Error(`Use ${MIN_PASSWORD} to 200 characters.`)
+  const password = await readPassword(MIN_PASSWORD)
   const hash = await hashPassword(password)
   await withOwner(async (owner) => {
     await owner.exec('BEGIN')

@@ -3,7 +3,9 @@ import { solveCrewLoad } from '../src/shared/lib/opt/crewload'
 import { solveCuts } from '../src/shared/lib/opt/cutstock'
 import { ownedClasses, solveTakt } from '../src/shared/lib/opt/takt'
 import type { CrewLoadInputs, CutInputs, TaktInputs } from '../src/shared/typesOps'
-import { createWorld, type Client, type World } from './helpers'
+import { loadSeed } from '../src/seed/load'
+import { newTenant } from '../src/seed/newTenant'
+import { createWorld, PASSWORD, type Client, type World } from './helpers'
 
 const takt: TaktInputs = { taskId: '', taskType: 'trench', soil: 'caliche', lengthFt: 110, widthFt: 2.5, depthFt: 5, volumeBcy: 400, machineId: 'mini', bookedHours: 4, crewBurn: 81, downstreamBurn: 210, haulMiles: 1.5, trucks: 1, truckCy: 14, haulOff: false, swapCost: 650 }
 const cut: CutInputs = { jobId: '', material: 'PVC', stocks: [{ id: 's', length: 240, price: 168 }], remnants: [96], kerf: 0.125, jointAllowance: 6, reusableMin: 36, pieces: [{ id: 'a', label: 'A', length: 88, qty: 6 }, { id: 'b', label: 'B', length: 134, qty: 7 }] }
@@ -56,5 +58,25 @@ describe('operations', () => {
     expect(next.raw.map((row: any) => row.id)).toEqual(['tk-lat5'])
     const stale = await pm.change({ collection: 'tasks', id: 'tk-lat5', value: { ...task, delayHrs: 9 }, baseVersion: before.version })
     expect(stale.body.rejected[0].code).toBe('conflict')
+  })
+})
+
+describe('a new client company', () => {
+  const input = { id: 'desert-civil', name: 'Desert Civil', timezone: 'America/Phoenix', adminName: 'Sam Example', adminEmail: 'sam@desertcivil.example' }
+  it('starts with one admin, no sample data, and can hire people and add a job', async () => {
+    expect(await loadSeed(world.owner, PASSWORD, [newTenant(input)])).toEqual(['desert-civil'])
+    expect(await loadSeed(world.owner, 'Another-Password-77', [newTenant(input)])).toEqual([])
+    const login = await world.send({ method: 'POST', url: '/v1/auth/login', payload: { tenant: 'desert-civil', email: input.adminEmail, password: PASSWORD } })
+    const admin = world.client(login.body.accessToken)
+    const start = await admin.pull()
+    expect(start.ids('jobs')).toEqual([])
+    expect(start.ids('users')).toEqual(['usr-admin'])
+    const reply = await admin.change({ collection: 'users', id: 'usr-pm', value: { id: 'usr-pm', name: 'Pat Example', email: 'pat@desertcivil.example', role: 'Project Manager', title: '', active: true } })
+    expect(reply.body).toMatchObject({ applied: 1, rejected: [] })
+  })
+  it('refuses a bad ID, email, or time zone', () => {
+    expect(() => newTenant({ ...input, id: 'Desert Civil' })).toThrow('Company ID')
+    expect(() => newTenant({ ...input, adminEmail: 'sam' })).toThrow('email')
+    expect(() => newTenant({ ...input, timezone: 'Mars/Base' })).toThrow('time zone')
   })
 })

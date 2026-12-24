@@ -8,6 +8,7 @@ await build({
     migrate: 'src/cli/migrate.ts',
     seed: 'src/cli/seed.ts',
     briefings: 'src/cli/briefings.ts',
+    tenant: 'src/cli/tenant.ts',
     retention: 'src/cli/retention.ts',
     password: 'src/cli/password.ts',
     'verify-rls': 'src/cli/verify-rls.ts',

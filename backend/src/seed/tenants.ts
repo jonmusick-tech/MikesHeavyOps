@@ -57,6 +57,14 @@ const settings = (company: T.CompanySettings, today: string, jobId: string, task
   company, rbac: defaultRbac(), optimizer: optimizer(today, jobId, taskId), spendCaps: defaultCaps(), economics: defaultEconomics(seats), locationPolicy: defaultLocationPolicy(), enabledModules: {},
 })
 
+/** Settings for a company with no jobs yet. */
+export function emptySettings(name: string, timezone: string): SeedTenant['records'] {
+  const base = settings({ name, city: '', location: '', defaultOverheadPct: 8, defaultBondPct: 1, defaultTaxPct: 0, defaultProfitPct: 7, accent: '#e0a01a', initials: initialsOf(name), lat: 33.4484, lon: -112.074 }, localDate(timezone), '', '', 10)
+  return Object.entries(base).map(([id, value]) => ({ collection: 'settings' as const, id, value }))
+}
+
+const initialsOf = (name: string) => name.split(/\s+/).filter((word) => /^[a-z]/i.test(word)).map((word) => word[0].toUpperCase()).slice(0, 2).join('') || 'CO'
+
 function flatten(users: SeedUser[], data: Partial<Record<Exclude<Collection, 'settings' | 'users'>, { id: string }[]>>, config: Record<string, object>): SeedTenant['records'] {
   return [
     ...Object.entries(data).flatMap(([collection, rows]) => rows.map((value) => ({ collection: collection as Collection, id: value.id, value }))),
