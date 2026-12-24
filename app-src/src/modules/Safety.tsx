@@ -60,7 +60,7 @@ export function Safety() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">HCSS Safety</h1>
-          <p className="text-sm text-[#5c6b78]">JHAs, pre-trip inspections, toolbox talks, and incident / near-miss reports.</p>
+          <p className="text-sm text-[#526170]">JHAs, pre-trip inspections, toolbox talks, and incident / near-miss reports.</p>
         </div>
         <div className="no-print flex flex-wrap gap-2">
           <Button onClick={exportCsv}>Export CSV</Button>
@@ -203,7 +203,7 @@ export function Safety() {
             <tbody>
               {state.safety.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-sm text-[#5c6b78]">
+                  <td colSpan={8} className="py-6 text-center text-sm text-[#526170]">
                     No safety records yet. Log a JHA, inspection, toolbox talk, or incident.
                   </td>
                 </tr>
@@ -215,7 +215,7 @@ export function Safety() {
                   <td>{log.kind}</td>
                   <td>
                     {log.topic}
-                    <div className="text-[11px] text-[#5c6b78]">{log.hazards}</div>
+                    <div className="text-[11px] text-[#526170]">{log.hazards}</div>
                     {log.workOrderId ? <div className="text-[11px] text-[#b42318]">Work order created</div> : null}
                   </td>
                   <td>{log.foreman}</td>

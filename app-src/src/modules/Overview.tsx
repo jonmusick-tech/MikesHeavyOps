@@ -98,17 +98,17 @@ export function Overview({ onRoute }: { onRoute: (route: RouteId) => void }) {
                     dispatch({ type: 'selectJob', id: job.id })
                     onRoute('job-cost')
                   }}
-                  className="flex w-full items-center justify-between gap-3 rounded border border-[#d7d0c3] bg-white px-3 py-2 text-left hover:bg-[#fff4d6]"
+                  className="flex w-full items-center justify-between gap-3 rounded border border-[#cbd3db] bg-white px-3 py-2 text-left hover:bg-[#fff4d6]"
                 >
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold">{job.name}</div>
-                    <div className="truncate text-[11px] text-[#5c6b78]">
+                    <div className="truncate text-[11px] text-[#526170]">
                       {job.number} · {job.owner}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
                     <div className="tabular text-sm font-semibold">{pct(rollup.pctComplete * 100)}</div>
-                    <div className="text-[11px] text-[#5c6b78]">{money(rollup.actual)} actual</div>
+                    <div className="text-[11px] text-[#526170]">{money(rollup.actual)} actual</div>
                   </div>
                 </button>
               ))}
@@ -130,11 +130,11 @@ export function Overview({ onRoute }: { onRoute: (route: RouteId) => void }) {
                       dispatch({ type: 'selectEstimate', id: estimate.id })
                       onRoute('bid-entry')
                     }}
-                    className="flex w-full items-center justify-between gap-3 rounded border border-[#d7d0c3] bg-white px-3 py-2 text-left hover:bg-[#fff4d6]"
+                    className="flex w-full items-center justify-between gap-3 rounded border border-[#cbd3db] bg-white px-3 py-2 text-left hover:bg-[#fff4d6]"
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-semibold">{estimate.name}</div>
-                      <div className="truncate text-[11px] text-[#5c6b78]">
+                      <div className="truncate text-[11px] text-[#526170]">
                         {estimate.number} · {estimate.status} · bid {estimate.bidDate}
                       </div>
                     </div>

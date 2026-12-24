@@ -14,7 +14,7 @@ export function RateBook() {
     <div className="space-y-3">
       <div>
         <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Rate Book & Settings</h1>
-        <p className="text-sm text-[#5c6b78]">Company labor, equipment, material, and subcontract rates flow into new estimates and time cards.</p>
+        <p className="text-sm text-[#526170]">Company labor, equipment, material, and subcontract rates flow into new estimates and time cards.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {(
@@ -46,7 +46,7 @@ export function RateBook() {
               <TextInput value={state.company.location} onChange={(e) => dispatch({ type: 'updateCompany', patch: { location: e.target.value } })} />
             </Field>
           </div>
-          <p className="mt-2 text-[12px] text-[#5c6b78]">Markup defaults, branding, users, and backups live in Admin & Accounts.</p>
+          <p className="mt-2 text-[12px] text-[#526170]">Markup defaults, branding, users, and backups live in Admin & Accounts.</p>
         </Panel>
       ) : null}
 

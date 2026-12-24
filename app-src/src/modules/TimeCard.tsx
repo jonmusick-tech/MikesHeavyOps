@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { MicButton } from '../components/MicButton'
 import { equipmentHourlyRate } from '../lib/calc'
 import { exportTimecardsCsv } from '../lib/export'
 import { parseNum, todayIso, uid } from '../lib/format'
@@ -93,7 +94,7 @@ export function TimeCard() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Foreman Daily Time Card</h1>
-          <p className="text-sm text-[#5c6b78]">
+          <p className="text-sm text-[#526170]">
             {job.number} · {job.name}
           </p>
         </div>
@@ -140,6 +141,9 @@ export function TimeCard() {
             <Field label="Daily Diary">
               <TextInput value={diary} onChange={(e) => setDiary(e.target.value)} placeholder="What the crew installed, delays, inspections…" />
             </Field>
+            <div className="mt-1.5">
+              <MicButton label="daily diary" onText={(text) => setDiary((prev) => `${prev} ${text}`.trim())} />
+            </div>
           </div>
         </div>
 
@@ -283,7 +287,7 @@ export function TimeCard() {
             <tbody>
               {jobCards.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-sm text-[#5c6b78]">
+                  <td colSpan={7} className="py-6 text-center text-sm text-[#526170]">
                     No time cards posted for this job yet. Fill the daily entry and submit to move job cost.
                   </td>
                 </tr>

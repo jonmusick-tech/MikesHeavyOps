@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { ROLE_PERMISSIONS, initialsFromName } from '../data/defaults'
+import { RbacMatrix } from '../components/RbacMatrix'
+import { initialsFromName } from '../data/defaults'
 import { exportBackup, exportModuleCsv } from '../lib/export'
 import { uid } from '../lib/format'
 import { normalizeState } from '../lib/migrate'
@@ -20,10 +21,10 @@ export function Admin() {
     <div className="space-y-3">
       <PageHeader
         title="Admin & Accounts"
-        subtitle={`Active company: ${companyName}. Beta workspace controls — there is no login wall.`}
+        subtitle={`Active company: ${companyName}. This demo has no login.`}
       />
-      <div className="inline-flex max-w-full items-center gap-2 rounded border border-[#d7d0c3] bg-[#fffdf8] px-2.5 py-1.5">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#5c6b78]">Active company</span>
+      <div className="inline-flex max-w-full items-center gap-2 rounded border border-[#cbd3db] bg-[#ffffff] px-2.5 py-1.5">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#526170]">Active company</span>
         <span className="truncate text-sm font-semibold text-[#0b1c2c]">{companyName}</span>
       </div>
       <div className="no-print flex flex-wrap gap-2">
@@ -71,7 +72,7 @@ function UsersTab() {
     <div className="space-y-3">
       <Panel title="Team members" actions={<Button tone="amber" onClick={startNew}>Add user</Button>}>
         {editing ? (
-          <div className="mb-3 grid gap-2 rounded border border-[#d7d0c3] p-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mb-3 grid gap-2 rounded border border-[#cbd3db] p-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Name">
               <TextInput value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
             </Field>
@@ -125,7 +126,7 @@ function UsersTab() {
                 <tr key={user.id}>
                   <td>
                     <div className="font-semibold">{user.name}</div>
-                    <div className="text-[11px] text-[#5c6b78]">{user.title}</div>
+                    <div className="text-[11px] text-[#526170]">{user.title}</div>
                   </td>
                   <td>{user.email || '—'}</td>
                   <td>{user.role}</td>
@@ -153,29 +154,7 @@ function UsersTab() {
         </ScrollTable>
       </Panel>
 
-      <Panel title="Role permission matrix">
-        <ScrollTable>
-          <table className="data min-w-[640px]">
-            <thead>
-              <tr>
-                <th>Role</th>
-                <th>Access preview</th>
-              </tr>
-            </thead>
-            <tbody>
-              {USER_ROLES.map((role) => (
-                <tr key={role}>
-                  <td className="font-semibold">{role}</td>
-                  <td>{ROLE_PERMISSIONS[role].join(' · ')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollTable>
-        <p className="mt-2 text-[12px] text-[#5c6b78]">
-          Role preview in the header is visual only for beta. Every screen stays available so the tester can walk the full suite.
-        </p>
-      </Panel>
+      <RbacMatrix />
     </div>
   )
 }
@@ -219,7 +198,7 @@ function CompanyTab() {
               type="color"
               value={company.accent || '#e0a01a'}
               onChange={(e) => dispatch({ type: 'updateCompany', patch: { accent: e.target.value } })}
-              className="h-9 w-12 cursor-pointer rounded border border-[#d7d0c3] bg-white"
+              className="h-9 w-12 cursor-pointer rounded border border-[#cbd3db] bg-white"
               aria-label="Accent color"
             />
             <TextInput value={company.accent} onChange={(e) => dispatch({ type: 'updateCompany', patch: { accent: e.target.value } })} />
@@ -254,7 +233,7 @@ function CompanyTab() {
           />
         </Field>
       </div>
-      <p className="mt-3 text-[12px] text-[#5c6b78]">
+      <p className="mt-3 text-[12px] text-[#526170]">
         Company name updates the active company badge in the top bar and prints on bid sheets and job cost reports. HeavyOps stays the product title. New estimates pick up the default markup rates.
       </p>
     </Panel>
@@ -271,16 +250,16 @@ function ModulesTab() {
             {MODULE_REGISTRY.filter((mod) => mod.section === section.id).map((mod) => {
               const enabled = mod.status === 'planned' ? false : (state.enabledModules[mod.id] ?? mod.defaultEnabled)
               return (
-                <div key={mod.id} className="flex flex-wrap items-start justify-between gap-3 rounded border border-[#d7d0c3] bg-white px-3 py-2">
+                <div key={mod.id} className="flex flex-wrap items-start justify-between gap-3 rounded border border-[#cbd3db] bg-white px-3 py-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="font-semibold text-[#0b1c2c]">{mod.label}</div>
                       <StatusPill label={mod.status === 'planned' ? 'Planned' : 'Active'} tone={mod.status === 'planned' ? 'muted' : 'good'} />
                     </div>
-                    <p className="mt-1 text-sm text-[#5c6b78]">{mod.description}</p>
+                    <p className="mt-1 text-sm text-[#526170]">{mod.description}</p>
                   </div>
                   {mod.status === 'planned' ? (
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5c6b78]">Roadmap</span>
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[#526170]">Roadmap</span>
                   ) : mod.toggleable ? (
                     <label className="flex items-center gap-2 text-sm">
                       <input
@@ -338,7 +317,7 @@ function AiTab() {
           </Field>
         </div>
       </div>
-      <p className="mt-3 text-sm text-[#5c6b78]">
+      <p className="mt-3 text-sm text-[#526170]">
         Beta always runs the local rules engine against live workspace data. Cloud LLM and BYO API settings are stored so a later drop-in
         provider can use the same Copilot screens. No API key is required today.
       </p>
@@ -355,8 +334,8 @@ function AuthTab() {
       <ul className="space-y-2 text-sm text-[#1c2834]">
         <li>Workspace data lives in this browser (`localStorage`). Reloading keeps the same company, bids, and jobs.</li>
         <li>No sign-in wall. The beta tester lands directly in the live suite.</li>
-        <li>Architecture slots reserved: multi-tenant auth, per-user roles, and cloud sync of the same `AppState` document.</li>
-        <li>Role Preview in the header shows how Owner, Estimator, Superintendent, Fleet, and Safety views will differ after accounts ship.</li>
+        <li>The `backend/` folder in the repository has the real thing: hashed passwords, rotating sessions, row-level security, and per-record sync.</li>
+        <li>The role switcher changes what you can open and edit here. Only the backend can enforce it against someone who tries to get around it.</li>
       </ul>
     </Panel>
   )

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MicButton } from '../components/MicButton'
 import { equipmentHourlyRate, tmTicketTotal } from '../lib/calc'
 import { downloadCsv, money, parseNum, todayIso, uid } from '../lib/format'
 import { useStore } from '../store/context'
@@ -6,7 +7,8 @@ import { Button, EmptyState, Field, Kpi, Panel, ScrollTable, Select, TextArea, T
 import type { FieldNote, TmStatus, TmTicket } from '../types'
 
 export function DailyDiary() {
-  const { state, dispatch, job } = useStore()
+  const { state, dispatch, job, can } = useStore()
+  const showCost = can('see.cost')
   const [noteId, setNoteId] = useState<string | null>(null)
   const [noteDate, setNoteDate] = useState(todayIso())
   const [author, setAuthor] = useState(state.rateBook.employees.find((row) => row.role === 'Foreman')?.name ?? '')
@@ -63,7 +65,7 @@ export function DailyDiary() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#0b1c2c]">Daily Diary & T&M Tickets</h1>
-          <p className="text-sm text-[#5c6b78]">
+          <p className="text-sm text-[#526170]">
             {job.number} · {job.name}
           </p>
         </div>
@@ -77,7 +79,7 @@ export function DailyDiary() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Kpi label="Diary entries" value={String(jobNotes.length)} />
         <Kpi label="T&M tickets" value={String(tickets.length)} />
-        <Kpi label="Approved T&M" value={money(approvedTm)} />
+        {showCost ? <Kpi label="Approved T&M" value={money(approvedTm)} /> : null}
       </div>
 
       <Panel title={noteId ? 'Edit Field Note' : 'New Field Note'}>
@@ -97,7 +99,8 @@ export function DailyDiary() {
             <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
         </div>
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap gap-2">
+          <MicButton label="field note" onText={(text) => setNotes((prev) => `${prev} ${text}`.trim())} />
           <Button tone="amber" onClick={saveNote}>
             Save Field Note
           </Button>
@@ -157,7 +160,7 @@ export function DailyDiary() {
         }
       >
         {ticket ? (
-          <div className="mb-4 space-y-2 rounded border border-[#d7d0c3] p-3">
+          <div className="mb-4 space-y-2 rounded border border-[#cbd3db] p-3">
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Number">
                 <TextInput value={ticket.number} onChange={(e) => setTicket({ ...ticket, number: e.target.value })} />
@@ -297,7 +300,7 @@ export function DailyDiary() {
                   <td>{row.date}</td>
                   <td>{row.title}</td>
                   <td>{row.status}</td>
-                  <td className="tabular">{money(tmTicketTotal(row))}</td>
+                  <td className="tabular">{showCost ? money(tmTicketTotal(row)) : 'Hidden'}</td>
                   <td className="space-x-2">
                     <button type="button" className="underline" onClick={() => setTicket(row)}>
                       Edit
