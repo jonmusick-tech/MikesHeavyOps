@@ -1,13 +1,16 @@
 {
-  "name": "heavyops-hcss-suite",
+  "name": "heavyops",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "test": "vitest run",
+    "preview": "vite preview",
+    "publish:pages": "npm run build && node scripts/publish-pages.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.95.0",
@@ -21,8 +24,10 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.98.0",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   }
 }
